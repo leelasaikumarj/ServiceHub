@@ -4,7 +4,7 @@ export function AdminPage() {
   return (
     <>
       <Typography variant="h4" gutterBottom>Admin</Typography>
-      <Alert severity="info">Admin functionality is not implemented in Phase 0.</Alert>
+      <Alert severity="info">Admin dashboard features will be available in a later phase.</Alert>
     </>
   );
 }

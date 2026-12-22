@@ -1,8 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ServiceHub.Infrastructure.Health;
 using ServiceHub.Infrastructure.Persistence;
+using ServiceHub.Infrastructure.Identity;
+using ServiceHub.Application.Accounts;
 
 namespace ServiceHub.Infrastructure;
 
@@ -21,6 +24,16 @@ public static class DependencyInjection
 
         services.AddDbContext<ServiceHubDbContext>(options =>
             options.UseSqlServer(connectionString));
+
+        services.AddIdentityCore<ApplicationUser>(options =>
+            {
+                options.User.RequireUniqueEmail = true;
+                options.Lockout.AllowedForNewUsers = true;
+            })
+            .AddRoles<Microsoft.AspNetCore.Identity.IdentityRole>()
+            .AddSignInManager()
+            .AddEntityFrameworkStores<ServiceHubDbContext>();
+        services.AddScoped<IAccountService, AccountService>();
 
         services.AddHealthChecks()
             .AddCheck<DatabaseHealthCheck>("database");

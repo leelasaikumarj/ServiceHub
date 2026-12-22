@@ -4,7 +4,7 @@ export function ProfessionalPage() {
   return (
     <>
       <Typography variant="h4" gutterBottom>Professional</Typography>
-      <Alert severity="info">Professional functionality is not implemented in Phase 0.</Alert>
+      <Alert severity="info">Professional dashboard features will be available in a later phase.</Alert>
     </>
   );
 }

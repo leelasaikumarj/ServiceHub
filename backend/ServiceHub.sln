@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ServiceHub.Domain", "Servic
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ServiceHub.Infrastructure", "ServiceHub.Infrastructure\ServiceHub.Infrastructure.csproj", "{A57239E4-4B76-4A94-8EB4-679548212696}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ServiceHub.IntegrationTests", "..\tests\ServiceHub.IntegrationTests\ServiceHub.IntegrationTests.csproj", "{44B2F4E5-6C6C-4FF4-AE50-7DB9CE20C582}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -69,6 +71,18 @@ Global
 		{A57239E4-4B76-4A94-8EB4-679548212696}.Release|x64.Build.0 = Release|Any CPU
 		{A57239E4-4B76-4A94-8EB4-679548212696}.Release|x86.ActiveCfg = Release|Any CPU
 		{A57239E4-4B76-4A94-8EB4-679548212696}.Release|x86.Build.0 = Release|Any CPU
+		{44B2F4E5-6C6C-4FF4-AE50-7DB9CE20C582}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{44B2F4E5-6C6C-4FF4-AE50-7DB9CE20C582}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{44B2F4E5-6C6C-4FF4-AE50-7DB9CE20C582}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{44B2F4E5-6C6C-4FF4-AE50-7DB9CE20C582}.Debug|x64.Build.0 = Debug|Any CPU
+		{44B2F4E5-6C6C-4FF4-AE50-7DB9CE20C582}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{44B2F4E5-6C6C-4FF4-AE50-7DB9CE20C582}.Debug|x86.Build.0 = Debug|Any CPU
+		{44B2F4E5-6C6C-4FF4-AE50-7DB9CE20C582}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{44B2F4E5-6C6C-4FF4-AE50-7DB9CE20C582}.Release|Any CPU.Build.0 = Release|Any CPU
+		{44B2F4E5-6C6C-4FF4-AE50-7DB9CE20C582}.Release|x64.ActiveCfg = Release|Any CPU
+		{44B2F4E5-6C6C-4FF4-AE50-7DB9CE20C582}.Release|x64.Build.0 = Release|Any CPU
+		{44B2F4E5-6C6C-4FF4-AE50-7DB9CE20C582}.Release|x86.ActiveCfg = Release|Any CPU
+		{44B2F4E5-6C6C-4FF4-AE50-7DB9CE20C582}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
