@@ -1,5 +1,19 @@
 # ServiceHub – API Authorization Matrix
 
+## Phase 2 implemented authorization
+
+| Operation | Anonymous / Customer | Professional | Admin |
+|---|---|---|---|
+| Read active catalogue | Allowed | Allowed | Allowed |
+| Manage categories and services | Denied | Denied | Allowed |
+| Manage own professional services | Denied | Allowed | Only with Professional role |
+| Manage another professional's services | Denied | Denied | Denied |
+
+Professional profile ownership is looked up from the authenticated JWT `oid`, equal to `sub`
+on newly issued tokens. Existing tokens without `oid` need a new login for these endpoints.
+The project has no established admin provisioning mechanism; public registration cannot
+assign Admin.
+
 **Document:** API Authorization Matrix  
 **Version:** 1.0  
 **Status:** Proposed – Pending Review and Approval  

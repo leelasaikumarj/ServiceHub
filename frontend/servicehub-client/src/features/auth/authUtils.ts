@@ -12,6 +12,7 @@ export function apiError(error: unknown): string {
     const data: unknown = error.response?.data;
     if (typeof data === 'object' && data !== null) {
       if ('message' in data && typeof data.message === 'string') return data.message;
+      if ('title' in data && typeof data.title === 'string') return data.title;
       if ('errors' in data) {
         if (Array.isArray(data.errors)) return data.errors.join(' ');
         if (typeof data.errors === 'object' && data.errors !== null) {

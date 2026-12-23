@@ -7,13 +7,26 @@ using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authorization;
 using ServiceHub.Application.Accounts;
+using Microsoft.OpenApi;
+using ServiceHub.Infrastructure.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
 
 const string DevelopmentCorsPolicy = "DevelopmentFrontend";
 
 builder.Services.AddControllers();
-builder.Services.AddOpenApi();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new OpenApiInfo { Title = "ServiceHub API", Version = "v1" });
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Description = "Enter the JWT access token."
+    });
+    options.OperationFilter<SwaggerAuthorizationOperationFilter>();
+});
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddInfrastructure(builder.Configuration);
@@ -64,6 +77,15 @@ builder.Services.AddRateLimiter(options =>
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0
             }));
+    options.AddPolicy("catalogue", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 120,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
 });
 
 builder.Services.AddCors(options =>
@@ -83,10 +105,14 @@ builder.Services.AddCors(options =>
 var app = builder.Build();
 
 app.UseExceptionHandler();
+app.UseStaticFiles();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi().AllowAnonymous();
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<IDevelopmentAdminProvisioner>().ProvisionAsync(CancellationToken.None);
+    app.UseSwagger(options => options.RouteTemplate = "openapi/{documentName}.json");
+    app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "ServiceHub API v1"));
 }
 
 if (app.Environment.IsDevelopment())

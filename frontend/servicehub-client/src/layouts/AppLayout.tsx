@@ -11,15 +11,19 @@ export function AppLayout() {
           <Typography component={Link} to="/" variant="h6" sx={{ flexGrow: 1, color: 'inherit', textDecoration: 'none' }}>
             ServiceHub
           </Typography>
+          <Button component={Link} to="/categories" color="inherit">Catalogue</Button>
           {user?.roles.includes('Customer') && <Button component={Link} to="/customer" color="inherit">
             Customer
           </Button>}
           {user?.roles.includes('Professional') && <Button component={Link} to="/professional" color="inherit">
             Professional
           </Button>}
+          {user?.roles.includes('Professional') && <Button component={Link} to="/professional/services" color="inherit">My services</Button>}
           {user?.roles.includes('Admin') && <Button component={Link} to="/admin" color="inherit">
             Admin
           </Button>}
+          {user?.roles.includes('Admin') && <Button component={Link} to="/admin/categories" color="inherit">Categories</Button>}
+          {user?.roles.includes('Admin') && <Button component={Link} to="/admin/services" color="inherit">Services</Button>}
           {user ? <>
             <Button component={Link} to="/profile" color="inherit">Profile</Button>
             <Button onClick={logout} color="inherit">Logout</Button>

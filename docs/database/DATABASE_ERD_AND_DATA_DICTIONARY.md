@@ -1,5 +1,21 @@
 # ServiceHub – Database ER Diagram and Data Dictionary
 
+## Phase 2 implemented catalogue
+
+This implementation note supersedes the proposed Phase 2 catalogue schema below, not the
+unresolved financial requirements. `ServiceCategories` has GUID Id, Name (100), Description
+(500), ImageUrl (500), IsActive, DisplayOrder and audit timestamps. `Services` has those
+fields with Description (1000), and a required CategoryId. `ProfessionalServices` has a GUID
+Id, required ProfessionalProfileId and ServiceId, ExperienceYears (0–100), Description
+(1000), IsActive and audit timestamps. Names are unique case-insensitively globally for
+categories and within a category for services; a profile/service pair is unique. All three
+catalogue relationships use restricted deletion. Migration `20261223055152_Phase2ServiceCatalogue`
+adds these tables without replacing Identity or profile tables.
+
+The sample catalogue seed adds missing `Services` rows to existing categories without changing
+existing service descriptions, statuses or professional associations. Category image paths refer
+to API static assets; the seed does not add schema objects or financial fields.
+
 **Document:** Database ER Diagram and Data Dictionary  
 **Version:** 1.0  
 **Status:** Proposed – Pending Review and Approval  

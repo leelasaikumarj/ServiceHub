@@ -1,5 +1,15 @@
 ServiceHub – Detailed Development Roadmap 
 
+## Phase 2 implementation status
+
+Catalogue and professional-service management are in progress. The additive database
+migration has been applied; the API and frontend require completion of isolated
+SQL-backed business-flow and authenticated browser verification before Phase 2 can be
+declared complete. Inspection-fee modeling remains unresolved and is not implemented.
+The local sample catalogue now contains six categories and 48 services. Anonymous browsing,
+category images and service filtering were checked against the SQL-backed API; authenticated
+professional and Admin workflows remain to be verified.
+
 Project: ServiceHub 
 
 Document: Development Plan 

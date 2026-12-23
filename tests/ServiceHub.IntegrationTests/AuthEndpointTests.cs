@@ -1,14 +1,15 @@
 using System.Net;
+using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ServiceHub.API.Authentication;
 using ServiceHub.Application.Accounts;
+using ServiceHub.Infrastructure.Identity;
 
 namespace ServiceHub.IntegrationTests;
 
@@ -47,6 +48,11 @@ public sealed class AuthEndpointTests : IClassFixture<AuthEndpointTests.TestAppl
     {
         var session = await LoginAsync(email);
         Assert.Contains(role, session.User.Roles);
+        var token = new JwtSecurityTokenHandler().ReadJwtToken(session.AccessToken);
+        Assert.Equal("test-issuer", token.Issuer);
+        var claims = token.Claims;
+        Assert.Equal(session.User.UserId, Assert.Single(claims, claim => claim.Type == "sub").Value);
+        Assert.Equal(session.User.UserId, Assert.Single(claims, claim => claim.Type == "oid").Value);
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/auth/me");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
         var response = await client.SendAsync(request);
@@ -190,18 +196,16 @@ public sealed class AuthEndpointTests : IClassFixture<AuthEndpointTests.TestAppl
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Development");
-            builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
-                new Dictionary<string, string?>
-                {
-                    ["Jwt:SigningKey"] = signingKey,
-                    ["Jwt:Issuer"] = "test-issuer",
-                    ["Jwt:Audience"] = "test-client",
-                    ["Jwt:ExpiryMinutes"] = "15"
-                }));
+            builder.UseSetting("Jwt:SigningKey", signingKey);
+            builder.UseSetting("Jwt:Issuer", "test-issuer");
+            builder.UseSetting("Jwt:Audience", "test-client");
+            builder.UseSetting("Jwt:ExpiryMinutes", "15");
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<IAccountService>();
                 services.AddScoped<IAccountService, FakeAccounts>();
+                services.RemoveAll<IDevelopmentAdminProvisioner>();
+                services.AddSingleton<IDevelopmentAdminProvisioner, FakeDevelopmentAdminProvisioner>();
             });
         }
     }

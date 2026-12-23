@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using ServiceHub.Application.Catalogue;
 
 namespace ServiceHub.API.Middleware;
 
@@ -11,6 +12,17 @@ public sealed class GlobalExceptionHandler(
         Exception exception,
         CancellationToken cancellationToken)
     {
+        if (exception is CatalogueException catalogueException)
+        {
+            httpContext.Response.StatusCode = catalogueException.StatusCode;
+            await httpContext.Response.WriteAsJsonAsync(new ProblemDetails
+            {
+                Status = catalogueException.StatusCode,
+                Title = catalogueException.Message
+            }, cancellationToken);
+            return true;
+        }
+
         logger.LogError(
             exception,
             "Unhandled exception for {Method} {Path}",

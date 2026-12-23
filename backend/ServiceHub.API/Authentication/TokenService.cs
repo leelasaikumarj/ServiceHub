@@ -24,6 +24,7 @@ public sealed class TokenService(TokenSettings settings)
         var claims = new List<Claim>
         {
             new(JwtRegisteredClaimNames.Sub, account.UserId),
+            new("oid", account.UserId),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
         claims.AddRange(account.Roles.Select(role => new Claim(ClaimTypes.Role, role)));

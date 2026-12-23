@@ -1,5 +1,15 @@
 SERVICEHUB 
 
+## Phase 2 implementation note
+
+The catalogue separates categories, individual services and professional-service associations.
+Administrators manage the catalogue; anyone can browse active categories and services; professionals
+manage their own associations. The SRS describes a professional-configured fee for each listing,
+but the consistency review calls for confirmation of the final model. Phase 2 does not implement
+inspection-fee fields or payment behavior; this note does not change the underlying requirements.
+The development catalogue currently includes Plumbing, Electrical, Cleaning, Painting, Carpentry
+and Appliance Repair with eight sample services each. These examples do not establish new business rules.
+
 SOFTWARE REQUIREMENTS SPECIFICATION (SRS) 
 
 Project Name: ServiceHub 

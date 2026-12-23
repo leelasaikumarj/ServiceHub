@@ -1,5 +1,13 @@
 # ServiceHub – Entity Status and Transition Matrix
 
+## Phase 2 catalogue status
+
+An Admin can activate or deactivate categories and services. A Professional can activate or
+deactivate their own service association; reactivation requires both the service and its
+category to be active. Deactivation does not delete associated records or automatically
+change their stored status. Public catalogue reads hide inactive services and services in
+inactive categories.
+
 **Document:** Entity Status & Transition Matrix  
 **Version:** 1.0  
 **Status:** Proposed – Pending Review and Approval  

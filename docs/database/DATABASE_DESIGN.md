@@ -1,5 +1,27 @@
 ServiceHub – System Architecture Document 
 
+## Phase 2 implementation note
+
+Migration `20261223055152_Phase2ServiceCatalogue` adds ServiceCategories, Services and
+ProfessionalServices to the existing ServiceHub database. Services reference categories;
+professional services reference both an existing ProfessionalProfile and a Service.
+Unique indexes cover category names, category/service names and profile/service pairs.
+Catalogue and association foreign keys restrict deletion to preserve relationships.
+Experience is constrained to integer years from 0 to 100. No inspection-fee fields were added.
+
+The optional `backend/ServiceHub.Infrastructure/Persistence/Seeds/Phase2Catalogue.sql` script
+populates missing sample services in the six existing active categories. It preserves existing
+services and associations and replaces only the approved category image values; it stops if a
+category is missing, inactive or has an unexpected image. Run it against the intended database
+with SQL Server integrated authentication, for example:
+
+```powershell
+sqlcmd -S localhost -d ServiceHub -E -C -b -i backend\ServiceHub.Infrastructure\Persistence\Seeds\Phase2Catalogue.sql
+```
+
+The script is transactional and safe to rerun when its preconditions still hold. It is not a
+migration and does not create categories, schemas, prices or fees.
+
 Project Name: ServiceHub 
 
 Document: System Architecture Document 

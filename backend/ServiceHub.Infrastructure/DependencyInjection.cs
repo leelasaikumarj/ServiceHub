@@ -6,6 +6,8 @@ using ServiceHub.Infrastructure.Health;
 using ServiceHub.Infrastructure.Persistence;
 using ServiceHub.Infrastructure.Identity;
 using ServiceHub.Application.Accounts;
+using ServiceHub.Application.Catalogue;
+using ServiceHub.Infrastructure.Catalogue;
 
 namespace ServiceHub.Infrastructure;
 
@@ -34,6 +36,9 @@ public static class DependencyInjection
             .AddSignInManager()
             .AddEntityFrameworkStores<ServiceHubDbContext>();
         services.AddScoped<IAccountService, AccountService>();
+        services.AddScoped<IDevelopmentAdminProvisioner, DevelopmentAdminProvisioner>();
+        services.AddScoped<ICatalogueService, CatalogueService>();
+        services.AddScoped<IProfessionalServices, ProfessionalServices>();
 
         services.AddHealthChecks()
             .AddCheck<DatabaseHealthCheck>("database");

@@ -9,6 +9,9 @@ import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
 import { ProfilePage } from './features/auth/ProfilePage';
 import { ProtectedRoute } from './features/auth/ProtectedRoute';
+import { CategoriesPage, ServicesPage, ServiceDetailsPage } from './features/catalogue/BrowsePages';
+import { ProfessionalServicesPage } from './features/catalogue/ProfessionalServicesPage';
+import { AdminCategoriesPage, AdminServicesPage } from './features/catalogue/AdminCataloguePages';
 
 export default function App() {
   return (
@@ -17,6 +20,9 @@ export default function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/categories" element={<CategoriesPage />} />
+        <Route path="/categories/:categoryId/services" element={<ServicesPage />} />
+        <Route path="/services/:id" element={<ServiceDetailsPage />} />
         <Route element={<ProtectedRoute />}>
           <Route path="/profile" element={<ProfilePage />} />
         </Route>
@@ -25,9 +31,12 @@ export default function App() {
         </Route>
         <Route element={<ProtectedRoute role="Professional" />}>
           <Route path="/professional" element={<ProfessionalPage />} />
+          <Route path="/professional/services" element={<ProfessionalServicesPage />} />
         </Route>
         <Route element={<ProtectedRoute role="Admin" />}>
           <Route path="/admin" element={<AdminPage />} />
+          <Route path="/admin/categories" element={<AdminCategoriesPage />} />
+          <Route path="/admin/services" element={<AdminServicesPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>

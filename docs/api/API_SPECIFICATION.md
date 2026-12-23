@@ -1,5 +1,75 @@
 # ServiceHub – API Specification
 
+## Development Swagger UI
+
+In Development, Swagger UI is available at `http://localhost:5298/swagger` and its OpenAPI
+document at `/openapi/v1.json`. Use **Authorize** with a JWT access token to call protected
+operations. Anonymous operations remain accessible without a token. Swagger UI and the
+document are not exposed in Production.
+
+### Development Admin provisioning
+
+Development startup requires `Admin:Email`, `Admin:Password`, `Admin:FullName`, and
+`Admin:PhoneNumber` from user secrets or environment variables. The phone number must be
+unique. A missing or invalid setting stops startup. An existing account with the configured
+email must already have the Admin role; it is never promoted or given a new password.
+An existing Admin account is left unchanged, so its current password may differ from the
+configured password. Provisioning does not run in Production.
+
+To configure the values locally from PowerShell without placing the password in the command
+line, run this from the repository root:
+
+```powershell
+$password = Read-Host 'Admin password' -AsSecureString
+$passwordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($password)
+try {
+    $settings = @{
+        'Admin:Email' = Read-Host 'Admin email'
+        'Admin:FullName' = Read-Host 'Admin full name'
+        'Admin:PhoneNumber' = Read-Host 'Admin phone number'
+        'Admin:Password' = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPointer)
+    }
+    $settings | ConvertTo-Json -Compress | dotnet user-secrets set --project backend\ServiceHub.API
+} finally {
+    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($passwordPointer)
+    Remove-Variable settings, password -ErrorAction SilentlyContinue
+}
+```
+
+User Secrets are stored unencrypted on the local machine and are for Development only.
+After starting the API, use `/api/v1/auth/login` in Swagger to obtain an access token,
+select **Authorize**, and enter the token without the `Bearer` prefix.
+
+## Phase 2 implemented catalogue endpoints
+
+All paths start with `/api/v1`. Public GET routes are `/service-categories`,
+`/service-categories/{id}`, `/services` and `/services/{id}`. The service list accepts
+`categoryId`. Lists use `pageNumber` and `pageSize` (default 10, maximum 100) and return
+`items`, `pageNumber`, `pageSize` and `totalRecords`.
+
+Category `imageUrl` can be an HTTP(S) URL or a local `/images/...` path. Local category
+images are served by the API; the frontend resolves their paths against its configured API
+origin and displays a placeholder if an image is unavailable.
+
+Admin policy: GET/POST `/admin/service-categories` and `/admin/services`, PUT
+`/admin/service-categories/{id}` and `/admin/services/{id}`, and PATCH each resource's
+`/{id}/status`. The admin service list accepts `categoryId`.
+
+Professional policy: GET/POST `/professional/services`, GET/PUT
+`/professional/services/{id}` and PATCH `/professional/services/{id}/status`. The list
+accepts `categoryId` and `serviceId`. Ownership is resolved from the signed `oid` claim,
+never from a supplied profile ID. New tokens retain `sub` and add `oid`, both containing the
+same Identity user ID. Previously issued tokens still work for Phase 1, but must be replaced
+by signing in again before accessing these new professional endpoints.
+
+Category names are required and at most 100 characters; descriptions are at most 500.
+Service names and descriptions are at most 100 and 1000 characters; image URLs at most 500.
+Professional-service descriptions are at most 1000 characters and experience is 0–100
+whole years. New associations and reactivation require an active service and category.
+Duplicate names or associations return 409; missing or non-owned resources return 404;
+invalid inputs return 400. Catalogue endpoints have a 120-request-per-minute per-IP limit
+and writes have a 16 KiB request-body limit.
+
 **Document Version:** 1.0
 **Status:** Proposed – Pending Review and Approval
 **Project:** ServiceHub
