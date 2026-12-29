@@ -1,5 +1,16 @@
 # ServiceHub – Testing Strategy & Acceptance Criteria
 
+## Phase 3 request verification
+
+`ServiceRequestSqlServerTests` uses an isolated SQL Server database and Production-mode
+`WebApplicationFactory` configuration. It verifies request persistence and independent duplicate
+requests, owner-only listing/details, role enforcement, active-service validation, invalid
+coordinates/request types, cancellation state and repeated-cancel rejection, and idempotent
+expiry processing. It uses synthetic users and catalogue data; Development User Secrets are not
+loaded. The quote/booking expiry-protection case is deferred because those entities and
+relationships do not exist yet. Browser form workflows are manually verified; no frontend test
+runner is configured in the project.
+
 **Document:** Testing Strategy & Acceptance Criteria  
 **Version:** 1.0  
 **Status:** Proposed – Pending Review and Approval  

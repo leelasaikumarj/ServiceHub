@@ -1,5 +1,16 @@
 ServiceHub – System Architecture Document 
 
+## Phase 3 implemented service requests
+
+The additive `Phase3ServiceRequests` migration creates `ServiceRequests`, referencing an existing
+`CustomerProfile` and `Service` with restricted deletes. It stores the request description/type,
+inspection indication, address/coordinate snapshot, Open/Closed/Cancelled status, expiry and
+audit timestamps, nullable close/cancel timestamps and a SQL Server rowversion. Indexes support
+owner/date paging and due-request processing. The request location is deliberately a snapshot,
+not a reusable `ServiceLocation`; saved locations and Photon/map selection remain a later phase.
+The expiry worker polls persisted timestamps every minute and atomically closes due Open rows.
+No existing table or row is modified by this migration.
+
 ## Phase 2 implementation note
 
 Migration `20261223055152_Phase2ServiceCatalogue` adds ServiceCategories, Services and

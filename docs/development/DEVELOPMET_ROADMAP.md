@@ -1,5 +1,12 @@
 ServiceHub – Detailed Development Roadmap 
 
+## Phase 3 implementation status
+
+Customer request creation, owner-scoped listing/details/cancellation, and durable seven-day
+expiry are implemented. The service request keeps the existing `Service` reference and a
+request-bound location snapshot. Reusable saved locations, Photon/map selection, attachments,
+professional request discovery, quotations and booking behavior remain outside this phase.
+
 ## Phase 2 implementation status
 
 Catalogue and professional-service management are in progress. The additive database

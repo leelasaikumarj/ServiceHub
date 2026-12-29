@@ -15,6 +15,9 @@ export function AppLayout() {
           {user?.roles.includes('Customer') && <Button component={Link} to="/customer" color="inherit">
             Customer
           </Button>}
+          {user?.roles.includes('Customer') && <Button component={Link} to="/customer/requests" color="inherit">
+            Requests
+          </Button>}
           {user?.roles.includes('Professional') && <Button component={Link} to="/professional" color="inherit">
             Professional
           </Button>}

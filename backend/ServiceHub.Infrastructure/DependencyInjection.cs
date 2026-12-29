@@ -8,6 +8,9 @@ using ServiceHub.Infrastructure.Identity;
 using ServiceHub.Application.Accounts;
 using ServiceHub.Application.Catalogue;
 using ServiceHub.Infrastructure.Catalogue;
+using ServiceHub.Application.ServiceRequests;
+using ServiceHub.Infrastructure.ServiceRequests;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ServiceHub.Infrastructure;
 
@@ -39,6 +42,10 @@ public static class DependencyInjection
         services.AddScoped<IDevelopmentAdminProvisioner, DevelopmentAdminProvisioner>();
         services.AddScoped<ICatalogueService, CatalogueService>();
         services.AddScoped<IProfessionalServices, ProfessionalServices>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<IServiceRequests, ServiceRequestService>();
+        services.AddScoped<IServiceRequestExpiryProcessor, ServiceRequestExpiryProcessor>();
+        services.AddHostedService<ServiceRequestExpiryWorker>();
 
         services.AddHealthChecks()
             .AddCheck<DatabaseHealthCheck>("database");

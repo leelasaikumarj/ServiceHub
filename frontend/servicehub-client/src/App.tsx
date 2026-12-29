@@ -12,6 +12,11 @@ import { ProtectedRoute } from './features/auth/ProtectedRoute';
 import { CategoriesPage, ServicesPage, ServiceDetailsPage } from './features/catalogue/BrowsePages';
 import { ProfessionalServicesPage } from './features/catalogue/ProfessionalServicesPage';
 import { AdminCategoriesPage, AdminServicesPage } from './features/catalogue/AdminCataloguePages';
+import {
+  CreateServiceRequestPage,
+  CustomerRequestDetailsPage,
+  CustomerRequestsPage,
+} from './features/serviceRequests/CustomerRequestsPage';
 
 export default function App() {
   return (
@@ -28,6 +33,9 @@ export default function App() {
         </Route>
         <Route element={<ProtectedRoute role="Customer" />}>
           <Route path="/customer" element={<CustomerPage />} />
+          <Route path="/customer/requests" element={<CustomerRequestsPage />} />
+          <Route path="/customer/requests/new" element={<CreateServiceRequestPage />} />
+          <Route path="/customer/requests/:id" element={<CustomerRequestDetailsPage />} />
         </Route>
         <Route element={<ProtectedRoute role="Professional" />}>
           <Route path="/professional" element={<ProfessionalPage />} />

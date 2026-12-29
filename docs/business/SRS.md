@@ -1,5 +1,13 @@
 SERVICEHUB 
 
+## Phase 3 implementation note
+
+Phase 3 adds customer-owned service requests for existing active catalogue services. Each request
+stores its selected address and coordinates as a request-bound snapshot; reusable saved locations,
+map selection and Photon geocoding remain in Phase 4. Requests start Open, can be cancelled by
+their owner while open, and close after seven days without a response. Quotation, booking,
+appointment, inspection scheduling and file-upload workflows are not part of this phase.
+
 ## Phase 2 implementation note
 
 The catalogue separates categories, individual services and professional-service associations.

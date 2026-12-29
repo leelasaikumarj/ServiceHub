@@ -10,6 +10,18 @@
 
 ---
 
+## Phase 3 implemented customer request flow
+
+The customer selects an active category/service, supplies the request type, description,
+inspection indication, address and coordinates, then submits
+`POST /api/v1/customer/service-requests`. The API resolves the caller's CustomerProfile from
+the signed `oid` claim, validates that the service and category are active, stores the selected
+location snapshot, and creates an Open request with `ExpiresAt = CreatedAt + 7 days`.
+The owner can page/filter requests, view details, and cancel an Open, unexpired request.
+A database-polling worker atomically closes due Open requests and records `ClosedAt`.
+Saved locations, map/geocoder integration, file uploads, quotations and bookings are outside
+this phase; expiry eligibility must be extended when quote/booking tables are introduced.
+
 # 1. Introduction
 
 ## 1.1 Purpose

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using ServiceHub.Domain.Profiles;
 using ServiceHub.Domain.Catalogue;
+using ServiceHub.Domain.ServiceRequests;
 using ServiceHub.Infrastructure.Identity;
 
 namespace ServiceHub.Infrastructure.Persistence;
@@ -19,6 +20,7 @@ public sealed class ServiceHubDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<ServiceCategory> ServiceCategories => Set<ServiceCategory>();
     public DbSet<Service> Services => Set<Service>();
     public DbSet<ProfessionalService> ProfessionalServices => Set<ProfessionalService>();
+    public DbSet<ServiceRequest> ServiceRequests => Set<ServiceRequest>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -68,6 +70,33 @@ public sealed class ServiceHubDbContext : IdentityDbContext<ApplicationUser>
             entity.HasOne(x => x.ProfessionalProfile).WithMany().HasForeignKey(x => x.ProfessionalProfileId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(x => x.Service).WithMany().HasForeignKey(x => x.ServiceId).OnDelete(DeleteBehavior.Restrict);
             entity.ToTable(table => table.HasCheckConstraint("CK_ProfessionalServices_ExperienceYears", "[ExperienceYears] >= 0 AND [ExperienceYears] <= 100"));
+        });
+        builder.Entity<ServiceRequest>(entity =>
+        {
+            entity.Property(request => request.Description).HasMaxLength(3000).IsRequired();
+            entity.Property(request => request.RequestType).HasConversion<string>().HasMaxLength(32).IsRequired();
+            entity.Property(request => request.AddressLine).HasMaxLength(500).IsRequired();
+            entity.Property(request => request.City).HasMaxLength(100);
+            entity.Property(request => request.State).HasMaxLength(100);
+            entity.Property(request => request.PostalCode).HasMaxLength(6);
+            entity.Property(request => request.Landmark).HasMaxLength(250);
+            entity.Property(request => request.Latitude).HasPrecision(9, 6);
+            entity.Property(request => request.Longitude).HasPrecision(9, 6);
+            entity.Property(request => request.Status).HasConversion<string>().HasMaxLength(30).IsRequired();
+            entity.Property(request => request.RowVersion).IsRowVersion();
+            entity.HasIndex(request => new { request.CustomerProfileId, request.CreatedAt });
+            entity.HasIndex(request => new { request.Status, request.ExpiresAt });
+            entity.HasOne(request => request.CustomerProfile).WithMany()
+                .HasForeignKey(request => request.CustomerProfileId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(request => request.Service).WithMany()
+                .HasForeignKey(request => request.ServiceId).OnDelete(DeleteBehavior.Restrict);
+            entity.ToTable("ServiceRequests", table =>
+            {
+                table.HasCheckConstraint("CK_ServiceRequests_Latitude", "[Latitude] >= -90 AND [Latitude] <= 90");
+                table.HasCheckConstraint("CK_ServiceRequests_Longitude", "[Longitude] >= -180 AND [Longitude] <= 180");
+                table.HasCheckConstraint("CK_ServiceRequests_RequestType", "[RequestType] IN ('KnownProblem', 'NeedsInspection')");
+                table.HasCheckConstraint("CK_ServiceRequests_Status", "[Status] IN ('Open', 'Closed', 'Cancelled')");
+            });
         });
 
         builder.Entity<IdentityRole>().HasData(

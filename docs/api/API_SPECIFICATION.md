@@ -70,6 +70,29 @@ Duplicate names or associations return 409; missing or non-owned resources retur
 invalid inputs return 400. Catalogue endpoints have a 120-request-per-minute per-IP limit
 and writes have a 16 KiB request-body limit.
 
+## Phase 3 customer service requests
+
+All operations below require the Customer role. Ownership is resolved from the authenticated
+JWT `oid` claim to the caller's `CustomerProfile`; no customer/profile owner ID is accepted from
+the client.
+
+| Method | Path | Behavior |
+|---|---|---|
+| POST | `/api/v1/customer/service-requests` | Create an Open request; returns 201 |
+| GET | `/api/v1/customer/service-requests` | List the caller's requests |
+| GET | `/api/v1/customer/service-requests/{id}` | Read one owned request; non-owned IDs return 404 |
+| PATCH | `/api/v1/customer/service-requests/{id}/cancel` | Cancel an owned Open request; invalid/repeated transitions return 409 |
+
+Creation accepts `serviceId`, `description` (1–3000 characters), `requestType`
+(`KnownProblem` or `NeedsInspection`), `requiresInspection`, `addressLine` (1–500 characters),
+`latitude` (-90 to 90), and `longitude` (-180 to 180). The service and category must both be
+active. Each request stores its location as an address/coordinate snapshot; saved locations,
+Photon geocoding and map selection are deferred. Lists accept `pageNumber` (default 1),
+`pageSize` (default 10, maximum 100) and an optional `status` (`Open`, `Closed`, `Cancelled`).
+Requests expire seven days after creation. A database-backed worker checks every minute and
+closes due Open requests. Supporting image upload, quotation/booking relationships, and the
+future expiry exclusions for those relationships are not implemented in this phase.
+
 **Document Version:** 1.0
 **Status:** Proposed – Pending Review and Approval
 **Project:** ServiceHub

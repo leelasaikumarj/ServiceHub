@@ -1,5 +1,17 @@
 # ServiceHub – Entity Status and Transition Matrix
 
+## Phase 3 implemented service request lifecycle
+
+| Current | Next | Actor/process | Condition |
+|---|---|---|---|
+| New | Open | Customer request creation | Customer profile and active service/category resolved |
+| Open | Cancelled | Owning customer | Request is not expired |
+| Open | Closed | Expiry worker | Persisted expiry is due; update is atomic and idempotent |
+
+Closed and Cancelled requests remain stored and cannot be cancelled again. ServiceRequest status
+does not represent quotation, booking or appointment state. Those relationship-aware transition
+guards are deferred until those modules exist.
+
 ## Phase 2 catalogue status
 
 An Admin can activate or deactivate categories and services. A Professional can activate or

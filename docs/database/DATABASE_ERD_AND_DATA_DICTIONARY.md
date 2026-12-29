@@ -1,5 +1,17 @@
 # ServiceHub – Database ER Diagram and Data Dictionary
 
+## Phase 3 implemented request schema
+
+`ServiceRequests` has GUID `Id`, required `CustomerProfileId` and `ServiceId`, `Description`
+(3000), `RequestType` (`KnownProblem` or `NeedsInspection`), `RequiresInspection`, required
+`AddressLine` (500), `Latitude`/`Longitude` (`decimal(9,6)` with range checks), `Status`
+(`Open`, `Closed`, `Cancelled`), `CreatedAt`, `UpdatedAt`, required `ExpiresAt`, nullable
+`ClosedAt`/`CancelledAt`, and SQL Server `RowVersion`. The customer and service foreign keys
+restrict deletion. The selected location is copied into the request as an immutable snapshot;
+there is no standalone location table in this phase. The migration is additive and does not
+change existing records. No quotation or booking entities exist yet, so their future expiry
+protection must be added to the expiry eligibility query when those modules are introduced.
+
 ## Phase 2 implemented catalogue
 
 This implementation note supersedes the proposed Phase 2 catalogue schema below, not the

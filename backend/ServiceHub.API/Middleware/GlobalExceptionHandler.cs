@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using ServiceHub.Application.Catalogue;
+using ServiceHub.Application.ServiceRequests;
 
 namespace ServiceHub.API.Middleware;
 
@@ -19,6 +20,17 @@ public sealed class GlobalExceptionHandler(
             {
                 Status = catalogueException.StatusCode,
                 Title = catalogueException.Message
+            }, cancellationToken);
+            return true;
+        }
+
+        if (exception is ServiceRequestException serviceRequestException)
+        {
+            httpContext.Response.StatusCode = serviceRequestException.StatusCode;
+            await httpContext.Response.WriteAsJsonAsync(new ProblemDetails
+            {
+                Status = serviceRequestException.StatusCode,
+                Title = serviceRequestException.Message
             }, cancellationToken);
             return true;
         }

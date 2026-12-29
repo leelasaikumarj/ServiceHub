@@ -1,5 +1,17 @@
 # ServiceHub – Business Validation Rules
 
+## Phase 3 implemented service request rules
+
+The API enforces the request inputs and lifecycle: an active service and its active category
+are required; descriptions are non-empty and at most 3000 characters; request type is
+`KnownProblem` or `NeedsInspection`; the address is non-empty and at most 500 characters;
+latitude and longitude must be within -90..90 and -180..180. The owner is the authenticated
+customer profile resolved from `oid`, never a request field. Requests may repeat for the same
+service. Cancellation is limited to owned Open, unexpired requests. The stored expiry is seven
+days after creation. Location is a request-bound snapshot; saved-location ownership and
+geocoding remain deferred. Expiry protections for quotations/active bookings must be added
+when those workflows and relationships exist.
+
 **Document:** Business Validation Rules  
 **Version:** 1.0  
 **Status:** Proposed – Pending Review and Approval  

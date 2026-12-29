@@ -15,3 +15,15 @@
   SQL-backed authenticated business flows and authenticated browser workflows remain unverified.
 - Inspection-fee configuration remains unresolved; no fee or payment behavior was added.
 - An Admin account was not verified during these catalogue checks.
+
+## Phase 3 — in progress
+
+- `ServiceRequests` is added through migration `20261224065131_Phase3ServiceRequests`;
+  migration application to the existing ServiceHub database is tracked in the final verification.
+- Customer create/list/details/cancel endpoints enforce the Customer role and `oid`-resolved
+  profile ownership. Location is stored as a request-bound address/coordinate snapshot.
+- Customer dashboard request counts, create form, list and details/cancellation pages are present.
+- A database-backed worker closes due Open requests once per minute; quote/booking expiry
+  protection remains a required extension before those future relationships are introduced.
+- Attachments, saved locations, Photon/map selection and professional request discovery are
+  not implemented. Phase 3 remains in progress pending final migration, UI and test verification.

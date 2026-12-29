@@ -1,5 +1,16 @@
 # ServiceHub – API Authorization Matrix
 
+## Phase 3 customer request authorization
+
+| Operation | Anonymous | Customer | Professional-only | Admin |
+|---|---|---|---|---|
+| Create, list, read or cancel own service requests | 401 | Allowed for own CustomerProfile requests | 403 | 403 unless also Customer |
+| Read or cancel another customer's request | 401 | 404 | 403 | 403 unless also Customer and owner |
+
+The controller requires the Customer policy. Application queries resolve the owner from the
+validated JWT `oid` claim and include that owner in request reads and updates. The API does not
+accept a `CustomerProfileId`; another customer's request is indistinguishable from a missing ID.
+
 ## Phase 2 implemented authorization
 
 | Operation | Anonymous / Customer | Professional | Admin |
