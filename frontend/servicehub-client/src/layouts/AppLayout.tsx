@@ -18,10 +18,15 @@ export function AppLayout() {
           {user?.roles.includes('Customer') && <Button component={Link} to="/customer/requests" color="inherit">
             Requests
           </Button>}
+          {user?.roles.includes('Customer') && <Button component={Link} to="/customer/quotations" color="inherit">
+            Received quotations
+          </Button>}
           {user?.roles.includes('Professional') && <Button component={Link} to="/professional" color="inherit">
             Professional
           </Button>}
           {user?.roles.includes('Professional') && <Button component={Link} to="/professional/services" color="inherit">My services</Button>}
+          {user?.roles.includes('Professional') && <Button component={Link} to="/professional/requests" color="inherit">Requests</Button>}
+          {user?.roles.includes('Professional') && <Button component={Link} to="/professional/quotations" color="inherit">My quotations</Button>}
           {user?.roles.includes('Admin') && <Button component={Link} to="/admin" color="inherit">
             Admin
           </Button>}

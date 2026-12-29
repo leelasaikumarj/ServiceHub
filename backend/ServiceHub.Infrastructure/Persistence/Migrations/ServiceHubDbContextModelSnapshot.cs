@@ -353,6 +353,66 @@ namespace ServiceHub.Infrastructure.Persistence.Migrations
                     b.ToTable("ProfessionalProfiles");
                 });
 
+            modelBuilder.Entity("ServiceHub.Domain.Quotations.Quotation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<decimal>("OriginalAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("ProfessionalProfileId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("ServiceRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTimeOffset>("SubmittedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ServiceRequestId");
+
+                    b.HasIndex("ProfessionalProfileId", "ServiceRequestId")
+                        .IsUnique();
+
+                    b.HasIndex("Status", "ExpiresAt");
+
+                    b.ToTable("Quotations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Quotations_OriginalAmount", "[OriginalAmount] > 0");
+
+                            t.HasCheckConstraint("CK_Quotations_Status", "[Status] IN ('Submitted','Expired','Cancelled','Rejected')");
+                        });
+                });
+
             modelBuilder.Entity("ServiceHub.Domain.ServiceRequests.ServiceRequest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -395,6 +455,10 @@ namespace ServiceHub.Infrastructure.Persistence.Migrations
                     b.Property<decimal>("Latitude")
                         .HasPrecision(9, 6)
                         .HasColumnType("decimal(9,6)");
+
+                    b.Property<string>("Locality")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<decimal>("Longitude")
                         .HasPrecision(9, 6)
@@ -632,6 +696,25 @@ namespace ServiceHub.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ServiceHub.Domain.Quotations.Quotation", b =>
+                {
+                    b.HasOne("ServiceHub.Domain.Profiles.ProfessionalProfile", "ProfessionalProfile")
+                        .WithMany()
+                        .HasForeignKey("ProfessionalProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ServiceHub.Domain.ServiceRequests.ServiceRequest", "ServiceRequest")
+                        .WithMany("Quotations")
+                        .HasForeignKey("ServiceRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ProfessionalProfile");
+
+                    b.Navigation("ServiceRequest");
+                });
+
             modelBuilder.Entity("ServiceHub.Domain.ServiceRequests.ServiceRequest", b =>
                 {
                     b.HasOne("ServiceHub.Domain.Profiles.CustomerProfile", "CustomerProfile")
@@ -649,6 +732,11 @@ namespace ServiceHub.Infrastructure.Persistence.Migrations
                     b.Navigation("CustomerProfile");
 
                     b.Navigation("Service");
+                });
+
+            modelBuilder.Entity("ServiceHub.Domain.ServiceRequests.ServiceRequest", b =>
+                {
+                    b.Navigation("Quotations");
                 });
 #pragma warning restore 612, 618
         }

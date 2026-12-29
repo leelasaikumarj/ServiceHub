@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using ServiceHub.Application.Catalogue;
 using ServiceHub.Application.ServiceRequests;
+using ServiceHub.Application.Quotations;
 
 namespace ServiceHub.API.Middleware;
 
@@ -31,6 +32,17 @@ public sealed class GlobalExceptionHandler(
             {
                 Status = serviceRequestException.StatusCode,
                 Title = serviceRequestException.Message
+            }, cancellationToken);
+            return true;
+        }
+
+        if (exception is QuotationException quotationException)
+        {
+            httpContext.Response.StatusCode = quotationException.StatusCode;
+            await httpContext.Response.WriteAsJsonAsync(new ProblemDetails
+            {
+                Status = quotationException.StatusCode,
+                Title = quotationException.Message
             }, cancellationToken);
             return true;
         }

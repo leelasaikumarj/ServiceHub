@@ -674,6 +674,36 @@ Business rules:
 - Original quotation amounts cannot be overwritten.
 - Quotations expire after seven days or upon completion, whichever occurs first.
 
+## 13.2 Phase 4 Professional Discovery and Quotation APIs
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/api/v1/professional/requests` | Professional | List eligible open requests matching the professional's active service associations. Supports paging and filters. |
+| GET | `/api/v1/professional/requests/{id}` | Professional | Retrieve an eligible request and any quotation already submitted by this professional. |
+| GET | `/api/v1/professional/requests/{id}/quotation-status` | Professional | Retrieve the professional's quotation status for an eligible request. |
+| POST | `/api/v1/professional/quotations` | Professional | Submit one original quotation for an eligible request. |
+| GET | `/api/v1/professional/quotations` | Professional | List quotations owned by the authenticated professional. |
+| GET | `/api/v1/professional/quotations/{id}` | Professional | Retrieve one owned quotation. |
+| GET | `/api/v1/professional/quotations/summary` | Professional | Return available-request and quotation counts for the professional dashboard. |
+| GET | `/api/v1/customer/quotations` | Customer | Page through quotations for the authenticated customer's requests. |
+| GET | `/api/v1/customer/quotations/{id}` | Customer | Retrieve a quotation only when its request belongs to the authenticated customer. |
+| GET | `/api/v1/customer/quotations/summary` | Customer | Return the customer's request and received-quotation totals. |
+
+Customer quotation lists are ordered by request and paged; a request's quotations may span pages.
+The quotation model does not currently store estimated duration. These endpoints are read-only and
+do not accept, reject, or modify quotations.
+
+Professional request and quotation responses include city, state, PIN, optional customer-entered
+general locality, and selected coordinates, but not address line, landmark or contact information.
+Customers retain access to their own complete location. The optional locality is supplied separately
+when creating a request; it is null for existing requests. Exact coordinates may identify a residence.
+Descriptions and locality are customer-provided text and should not contain private contact or address details.
+
+The professional identity is derived from the authenticated `oid`/object-identifier claim. The API
+does not accept a ProfessionalProfileId for ownership. A professional cannot view their own
+customer request, cannot quote an unrelated service, and cannot submit a second original quotation
+for the same request. Original quotation amounts and descriptions are immutable after submission.
+
 ## 13.2 Reject Quotation
 
 `POST /api/v1/quotations/{id}/reject`

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ServiceHub.Application.ServiceRequests;
 using ServiceHub.Domain.ServiceRequests;
+using ServiceHub.Domain.Quotations;
 using ServiceHub.Infrastructure.Persistence;
 
 namespace ServiceHub.Infrastructure.ServiceRequests;
@@ -12,7 +13,11 @@ public sealed class ServiceRequestExpiryProcessor(ServiceHubDbContext db) : ISer
     public Task<int> CloseExpiredAsync(DateTimeOffset now, CancellationToken ct) =>
         db.ServiceRequests
             .TagWith("ServiceRequest.Expiry.CloseDueOpenRequests")
-            .Where(request => request.Status == ServiceRequestStatus.Open && request.ExpiresAt <= now)
+            .Where(request =>
+                request.Status == ServiceRequestStatus.Open
+                && request.ExpiresAt <= now
+                && !request.Quotations.Any(quotation =>
+                    quotation.Status == QuotationStatus.Submitted))
             .ExecuteUpdateAsync(updates => updates
                 .SetProperty(request => request.Status, ServiceRequestStatus.Closed)
                 .SetProperty(request => request.ClosedAt, now)

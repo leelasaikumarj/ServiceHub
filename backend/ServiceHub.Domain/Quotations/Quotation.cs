@@ -1,0 +1,64 @@
+using ServiceHub.Domain.Profiles;
+using ServiceHub.Domain.ServiceRequests;
+
+namespace ServiceHub.Domain.Quotations;
+
+/// <summary>Stores an immutable professional original quotation for a customer request.</summary>
+public sealed class Quotation
+{
+    private Quotation() { }
+
+    public Guid Id { get; private set; }
+    public Guid ServiceRequestId { get; private set; }
+    public ServiceRequest ServiceRequest { get; private set; } = null!;
+    public Guid ProfessionalProfileId { get; private set; }
+    public ProfessionalProfile ProfessionalProfile { get; private set; } = null!;
+    public decimal OriginalAmount { get; private set; }
+    public string? Description { get; private set; }
+    public QuotationStatus Status { get; private set; }
+    public DateTimeOffset SubmittedAt { get; private set; }
+    public DateTimeOffset ExpiresAt { get; private set; }
+    public DateTimeOffset CreatedAt { get; private set; }
+    public DateTimeOffset UpdatedAt { get; private set; }
+    public byte[] RowVersion { get; private set; } = [];
+
+    public static Quotation Create(
+        Guid id,
+        Guid serviceRequestId,
+        Guid professionalProfileId,
+        decimal originalAmount,
+        string? description,
+        DateTimeOffset expiresAt,
+        DateTimeOffset now)
+    {
+        if (id == Guid.Empty || serviceRequestId == Guid.Empty || professionalProfileId == Guid.Empty)
+            throw new ArgumentException("Quotation and ownership identifiers must be valid.");
+        if (originalAmount <= 0)
+            throw new ArgumentException("The quotation amount must be greater than zero.");
+        if (description?.Length > 2000)
+            throw new ArgumentException("The quotation description must be at most 2000 characters.");
+
+        return new Quotation
+        {
+            Id = id,
+            ServiceRequestId = serviceRequestId,
+            ProfessionalProfileId = professionalProfileId,
+            OriginalAmount = originalAmount,
+            Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim(),
+            Status = QuotationStatus.Submitted,
+            SubmittedAt = now,
+            ExpiresAt = expiresAt,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+    }
+
+    public bool TryExpire(DateTimeOffset now)
+    {
+        if (Status != QuotationStatus.Submitted || ExpiresAt > now)
+            return false;
+        Status = QuotationStatus.Expired;
+        UpdatedAt = now;
+        return true;
+    }
+}

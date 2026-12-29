@@ -10,6 +10,8 @@ using ServiceHub.Application.Catalogue;
 using ServiceHub.Infrastructure.Catalogue;
 using ServiceHub.Application.ServiceRequests;
 using ServiceHub.Infrastructure.ServiceRequests;
+using ServiceHub.Application.Quotations;
+using ServiceHub.Infrastructure.Quotations;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ServiceHub.Infrastructure;
@@ -46,6 +48,10 @@ public static class DependencyInjection
         services.AddScoped<IServiceRequests, ServiceRequestService>();
         services.AddScoped<IServiceRequestExpiryProcessor, ServiceRequestExpiryProcessor>();
         services.AddHostedService<ServiceRequestExpiryWorker>();
+        services.AddScoped<IProfessionalQuotations, ProfessionalQuotationService>();
+        services.AddScoped<ICustomerQuotations, CustomerQuotationService>();
+        services.AddScoped<IQuotationExpiryProcessor, QuotationExpiryProcessor>();
+        services.AddHostedService<QuotationExpiryWorker>();
 
         services.AddHealthChecks()
             .AddCheck<DatabaseHealthCheck>("database");

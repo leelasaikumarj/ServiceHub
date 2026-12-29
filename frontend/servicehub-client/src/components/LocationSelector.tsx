@@ -10,6 +10,7 @@ import 'leaflet/dist/leaflet.css';
 export interface LocationValue {
   addressLine: string;
   city: string;
+  locality: string;
   state: string;
   postalCode: string;
   landmark: string;
@@ -206,6 +207,10 @@ export function LocationSelector({ value, confirmed, onChange, onConfirm }: Loca
 
   return <Stack spacing={2}>
     <Typography variant="h6">Service location</Typography>
+    <Alert severity="info">
+      Professionals can see your general locality, city, state, PIN code and exact coordinates.
+      Exact coordinates can reveal a precise address. Do not put private address details in the locality.
+    </Alert>
     <ToggleButtonGroup exclusive value={mode} onChange={(_, selected: 'manual' | 'map' | null) => {
       if (selected) setMode(selected);
     }} aria-label="Location entry method" size="small">
@@ -246,6 +251,10 @@ export function LocationSelector({ value, confirmed, onChange, onConfirm }: Loca
       slotProps={{ htmlInput: { maxLength: 500 } }} />
     <TextField label="City" required value={value.city}
       onChange={event => update({ ...value, city: event.target.value })}
+      slotProps={{ htmlInput: { maxLength: 100 } }} />
+    <TextField label="General locality (optional)" value={value.locality}
+      onChange={event => update({ ...value, locality: event.target.value })}
+      helperText="Shared with professionals. Do not enter your street address or apartment details."
       slotProps={{ htmlInput: { maxLength: 100 } }} />
     <TextField label="State" value={value.state} onChange={event => update({ ...value, state: event.target.value })}
       slotProps={{ htmlInput: { maxLength: 100 } }} />

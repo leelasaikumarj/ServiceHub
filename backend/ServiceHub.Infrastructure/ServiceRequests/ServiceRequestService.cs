@@ -61,7 +61,8 @@ public sealed class ServiceRequestService(ServiceHubDbContext db, TimeProvider t
             request.Landmark,
             request.Latitude!.Value,
             request.Longitude!.Value,
-            now);
+            now,
+            request.Locality);
 
         db.ServiceRequests.Add(entity);
         await db.SaveChangesAsync(ct);
@@ -146,6 +147,7 @@ public sealed class ServiceRequestService(ServiceHubDbContext db, TimeProvider t
             request.RequiresInspection,
             request.AddressLine,
             request.City,
+            request.Locality,
             request.State,
             request.PostalCode,
             request.Landmark,
@@ -160,7 +162,7 @@ public sealed class ServiceRequestService(ServiceHubDbContext db, TimeProvider t
 
     private static ServiceRequestInfo Map(DomainServiceRequest request, string serviceName, Guid categoryId, string categoryName) =>
         new(request.Id, request.ServiceId, serviceName, categoryId, categoryName, request.Description,
-            request.RequestType.ToString(), request.RequiresInspection, request.AddressLine, request.City,
+            request.RequestType.ToString(), request.RequiresInspection, request.AddressLine, request.City, request.Locality,
             request.State, request.PostalCode, request.Landmark, request.Latitude,
             request.Longitude, request.Status.ToString(), request.CreatedAt, request.UpdatedAt, request.ExpiresAt,
             request.ClosedAt, request.CancelledAt);
@@ -174,7 +176,7 @@ public sealed class ServiceRequestService(ServiceHubDbContext db, TimeProvider t
     private static ServiceRequestInfo ToInfo(ServiceRequestRow request) =>
         new(request.Id, request.ServiceId, request.ServiceName, request.CategoryId, request.CategoryName,
             request.Description, request.RequestType.ToString(), request.RequiresInspection, request.AddressLine,
-            request.City, request.State, request.PostalCode, request.Landmark,
+            request.City, request.Locality, request.State, request.PostalCode, request.Landmark,
             request.Latitude, request.Longitude, request.Status.ToString(), request.CreatedAt, request.UpdatedAt,
             request.ExpiresAt, request.ClosedAt, request.CancelledAt);
 
@@ -189,6 +191,7 @@ public sealed class ServiceRequestService(ServiceHubDbContext db, TimeProvider t
         bool RequiresInspection,
         string AddressLine,
         string? City,
+        string? Locality,
         string? State,
         string? PostalCode,
         string? Landmark,

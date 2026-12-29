@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -11,12 +12,15 @@ using ServiceHub.API.Authentication;
 using ServiceHub.Application.Accounts;
 using ServiceHub.Application.Catalogue;
 using ServiceHub.Application.ServiceRequests;
+using ServiceHub.Application.Quotations;
 using ServiceHub.Domain.Catalogue;
 using ServiceHub.Domain.Profiles;
 using ServiceHub.Domain.ServiceRequests;
 using ServiceHub.Infrastructure.Identity;
 using ServiceHub.Infrastructure.Persistence;
 using DomainServiceRequest = ServiceHub.Domain.ServiceRequests.ServiceRequest;
+using DomainQuotation = ServiceHub.Domain.Quotations.Quotation;
+using ServiceHub.Domain.Quotations;
 
 namespace ServiceHub.IntegrationTests;
 
@@ -53,6 +57,7 @@ public sealed class ServiceRequestSqlServerTests : IClassFixture<ServiceRequestS
             Assert.NotEqual(firstRequest.Id, secondRequest.Id);
             Assert.Equal(firstRequest.CreatedAt.AddDays(7), firstRequest.ExpiresAt);
             Assert.Equal("Synthetic city", firstRequest.City);
+            Assert.Equal("Synthetic locality", firstRequest.Locality);
             Assert.Equal("Synthetic state", firstRequest.State);
             Assert.Equal("500081", firstRequest.PostalCode);
             Assert.Equal("Synthetic landmark", firstRequest.Landmark);
@@ -60,6 +65,7 @@ public sealed class ServiceRequestSqlServerTests : IClassFixture<ServiceRequestS
             Assert.NotNull(stored);
             Assert.Equal(firstRequest.AddressLine, stored.AddressLine);
             Assert.Equal(firstRequest.City, stored.City);
+            Assert.Equal(firstRequest.Locality, stored.Locality);
             Assert.Equal(firstRequest.State, stored.State);
             Assert.Equal(firstRequest.PostalCode, stored.PostalCode);
             Assert.Equal(firstRequest.Landmark, stored.Landmark);
@@ -233,6 +239,337 @@ public sealed class ServiceRequestSqlServerTests : IClassFixture<ServiceRequestS
         }
     }
 
+    [Fact]
+    public async Task CustomerQuotationsAreOwnerScopedAndProfessionalLocationsExcludePrivateAddress()
+    {
+        var owner = await application.CreateCustomerAsync();
+        var other = await application.CreateCustomerAsync();
+        var professionalA = await application.CreateProfessionalAsync(owner.ServiceId);
+        var professionalB = await application.CreateProfessionalAsync(owner.ServiceId);
+        try
+        {
+            var created = await CreateRequestAsync(owner, owner.ServiceId);
+            var request = await created.Content.ReadFromJsonAsync<ServiceRequestInfo>();
+            Assert.NotNull(request);
+
+            using var available = AuthorizedProfessionalRequest(HttpMethod.Get, "/api/v1/professional/requests", professionalA);
+            var availableResponse = await client.SendAsync(available);
+            Assert.Equal(HttpStatusCode.OK, availableResponse.StatusCode);
+            using var availableJson = JsonDocument.Parse(await availableResponse.Content.ReadAsStringAsync());
+            var availableItem = availableJson.RootElement.GetProperty("items").EnumerateArray()
+                .Single(item => item.GetProperty("id").GetGuid() == request.Id);
+            Assert.False(availableItem.TryGetProperty("addressLine", out _));
+            Assert.False(availableItem.TryGetProperty("landmark", out _));
+            Assert.False(availableItem.TryGetProperty("phoneNumber", out _));
+            Assert.Equal("Synthetic locality", availableItem.GetProperty("locality").GetString());
+            Assert.Equal(request.Latitude, availableItem.GetProperty("latitude").GetDecimal());
+
+            using var detail = AuthorizedProfessionalRequest(HttpMethod.Get, $"/api/v1/professional/requests/{request.Id}", professionalA);
+            var detailResponse = await client.SendAsync(detail);
+            Assert.Equal(HttpStatusCode.OK, detailResponse.StatusCode);
+            using var detailJson = JsonDocument.Parse(await detailResponse.Content.ReadAsStringAsync());
+            Assert.False(detailJson.RootElement.TryGetProperty("addressLine", out _));
+            Assert.False(detailJson.RootElement.TryGetProperty("landmark", out _));
+
+            var quotationIds = new List<Guid>();
+            foreach (var professional in new[] { professionalA, professionalB })
+            {
+                using var submit = AuthorizedProfessionalJsonRequest(HttpMethod.Post, "/api/v1/professional/quotations",
+                    professional, new { serviceRequestId = request.Id, amount = 1200m, description = "Synthetic offer" });
+                var response = await client.SendAsync(submit);
+                Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+                using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                Assert.False(json.RootElement.TryGetProperty("addressLine", out _));
+                Assert.False(json.RootElement.TryGetProperty("landmark", out _));
+                quotationIds.Add(json.RootElement.GetProperty("id").GetGuid());
+            }
+
+            using var list = AuthorizedRequest(HttpMethod.Get, "/api/v1/customer/quotations", owner);
+            var listResponse = await client.SendAsync(list);
+            Assert.Equal(HttpStatusCode.OK, listResponse.StatusCode);
+            var quotations = await listResponse.Content.ReadFromJsonAsync<Page<CustomerQuotationInfo>>();
+            Assert.Equal(2, quotations!.TotalRecords);
+            Assert.All(quotations.Items, item => Assert.Equal(request.Id, item.ServiceRequestId));
+            Assert.All(quotations.Items, item => Assert.False(string.IsNullOrWhiteSpace(item.ProfessionalName)));
+
+            using var otherList = AuthorizedRequest(HttpMethod.Get, "/api/v1/customer/quotations", other);
+            var otherPage = await (await client.SendAsync(otherList)).Content.ReadFromJsonAsync<Page<CustomerQuotationInfo>>();
+            Assert.Empty(otherPage!.Items);
+            using var ownQuote = AuthorizedRequest(HttpMethod.Get, $"/api/v1/customer/quotations/{quotationIds[0]}", owner);
+            var ownQuoteResponse = await client.SendAsync(ownQuote);
+            Assert.Equal(HttpStatusCode.OK, ownQuoteResponse.StatusCode);
+            using var customerJson = JsonDocument.Parse(await ownQuoteResponse.Content.ReadAsStringAsync());
+            Assert.False(customerJson.RootElement.TryGetProperty("professionalProfileId", out _));
+            Assert.False(customerJson.RootElement.TryGetProperty("phoneNumber", out _));
+            using var otherQuote = AuthorizedRequest(HttpMethod.Get, $"/api/v1/customer/quotations/{quotationIds[0]}", other);
+            Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(otherQuote)).StatusCode);
+            using var update = AuthorizedRequest(HttpMethod.Patch, $"/api/v1/customer/quotations/{quotationIds[0]}", owner);
+            Assert.Equal(HttpStatusCode.MethodNotAllowed, (await client.SendAsync(update)).StatusCode);
+
+            using var summary = AuthorizedRequest(HttpMethod.Get, "/api/v1/customer/quotations/summary", owner);
+            var dashboard = await (await client.SendAsync(summary)).Content.ReadFromJsonAsync<CustomerQuotationDashboard>();
+            Assert.Equal(new CustomerQuotationDashboard(1, 1, 1, 2), dashboard);
+            Assert.Equal(ServiceRequestStatus.Open, (await application.ReadRequestAsync(request.Id))!.Status);
+
+            using var anonymous = new HttpRequestMessage(HttpMethod.Get, "/api/v1/customer/quotations");
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(anonymous)).StatusCode);
+            using var anonymousDetail = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/customer/quotations/{quotationIds[0]}");
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(anonymousDetail)).StatusCode);
+            using var wrongRole = AuthorizedProfessionalRequest(HttpMethod.Get, "/api/v1/customer/quotations", professionalA);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(wrongRole)).StatusCode);
+            using var wrongRoleDetail = AuthorizedProfessionalRequest(HttpMethod.Get, $"/api/v1/customer/quotations/{quotationIds[0]}", professionalA);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(wrongRoleDetail)).StatusCode);
+            using var invalidPage = AuthorizedRequest(HttpMethod.Get, "/api/v1/customer/quotations?pageSize=101", owner);
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(invalidPage)).StatusCode);
+            using var wrongProfessional = AuthorizedProfessionalRequest(HttpMethod.Get, $"/api/v1/professional/quotations/{quotationIds[0]}", professionalB);
+            Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(wrongProfessional)).StatusCode);
+            using var professionalQuote = AuthorizedProfessionalRequest(HttpMethod.Get, $"/api/v1/professional/quotations/{quotationIds[0]}", professionalA);
+            var professionalQuoteResponse = await client.SendAsync(professionalQuote);
+            Assert.Equal(HttpStatusCode.OK, professionalQuoteResponse.StatusCode);
+            using var professionalQuoteJson = JsonDocument.Parse(await professionalQuoteResponse.Content.ReadAsStringAsync());
+            Assert.False(professionalQuoteJson.RootElement.TryGetProperty("addressLine", out _));
+            Assert.False(professionalQuoteJson.RootElement.TryGetProperty("landmark", out _));
+            Assert.Equal(request.Description, professionalQuoteJson.RootElement.GetProperty("requestDescription").GetString());
+            using var professionalList = AuthorizedProfessionalRequest(HttpMethod.Get, "/api/v1/professional/quotations", professionalA);
+            var professionalListResponse = await client.SendAsync(professionalList);
+            Assert.Equal(HttpStatusCode.OK, professionalListResponse.StatusCode);
+            using var professionalListJson = JsonDocument.Parse(await professionalListResponse.Content.ReadAsStringAsync());
+            var professionalListItem = professionalListJson.RootElement.GetProperty("items").EnumerateArray().Single();
+            Assert.False(professionalListItem.TryGetProperty("addressLine", out _));
+            Assert.False(professionalListItem.TryGetProperty("landmark", out _));
+        }
+        finally
+        {
+            await application.DeleteProfessionalAsync(professionalA);
+            await application.DeleteProfessionalAsync(professionalB);
+            await application.DeleteCustomerAsync(owner);
+            await application.DeleteCustomerAsync(other);
+        }
+    }
+
+    [Fact]
+        public async Task MatchingProfessionalsCanIndependentlyQuoteAndCannotDuplicate()
+        {
+            var customer = await application.CreateCustomerAsync();
+            var professionalA = await application.CreateProfessionalAsync(customer.ServiceId);
+            var professionalB = await application.CreateProfessionalAsync(customer.ServiceId);
+            try
+            {
+                var create = await CreateRequestAsync(customer, customer.ServiceId);
+                var request = await create.Content.ReadFromJsonAsync<ServiceRequestInfo>();
+                Assert.NotNull(request);
+
+                using var discoveryA = AuthorizedProfessionalRequest(
+                    HttpMethod.Get, "/api/v1/professional/requests", professionalA);
+                var discoveryResponseA = await client.SendAsync(discoveryA);
+                Assert.True(discoveryResponseA.StatusCode == HttpStatusCode.OK,
+                    await discoveryResponseA.Content.ReadAsStringAsync());
+                var availableA = await discoveryResponseA.Content.ReadFromJsonAsync<Page<ProfessionalRequestInfo>>();
+                Assert.Contains(availableA!.Items, item => item.Id == request.Id);
+
+                using var firstSubmit = AuthorizedProfessionalJsonRequest(
+                    HttpMethod.Post, "/api/v1/professional/quotations",
+                    professionalA, new { serviceRequestId = request.Id, amount = 1500m, description = "Repair work A" });
+                Assert.Equal(HttpStatusCode.Created, (await client.SendAsync(firstSubmit)).StatusCode);
+
+                using var secondSubmit = AuthorizedProfessionalJsonRequest(
+                    HttpMethod.Post, "/api/v1/professional/quotations",
+                    professionalB, new { serviceRequestId = request.Id, amount = 1800m, description = "Repair work B" });
+                Assert.Equal(HttpStatusCode.Created, (await client.SendAsync(secondSubmit)).StatusCode);
+
+                using var duplicate = AuthorizedProfessionalJsonRequest(
+                    HttpMethod.Post, "/api/v1/professional/quotations",
+                    professionalA, new { serviceRequestId = request.Id, amount = 1700m, description = "Duplicate" });
+                Assert.Equal(HttpStatusCode.Conflict, (await client.SendAsync(duplicate)).StatusCode);
+
+                using var myQuotations = AuthorizedProfessionalRequest(
+                    HttpMethod.Get, "/api/v1/professional/quotations", professionalA);
+                var myResponse = await client.SendAsync(myQuotations);
+                Assert.Equal(HttpStatusCode.OK, myResponse.StatusCode);
+                var mine = await myResponse.Content.ReadFromJsonAsync<Page<QuotationInfo>>();
+                Assert.Single(mine!.Items);
+            }
+            finally
+            {
+                await application.DeleteProfessionalAsync(professionalA);
+                await application.DeleteProfessionalAsync(professionalB);
+                await application.DeleteCustomerAsync(customer);
+            }
+        }
+
+        [Fact]
+        public async Task ProfessionalsCannotQuoteUnrelatedServicesCancelledOrExpiredRequests()
+        {
+            var customer = await application.CreateCustomerAsync();
+            var unrelatedProfessional = await application.CreateProfessionalAsync(Guid.NewGuid());
+            try
+            {
+                var create = await CreateRequestAsync(customer, customer.ServiceId);
+                var request = await create.Content.ReadFromJsonAsync<ServiceRequestInfo>();
+                Assert.NotNull(request);
+
+                using var unrelated = AuthorizedProfessionalJsonRequest(
+                    HttpMethod.Post, "/api/v1/professional/quotations",
+                    unrelatedProfessional,
+                    new { serviceRequestId = request.Id, amount = 1000m, description = "Unrelated" });
+                Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(unrelated)).StatusCode);
+
+                using var cancelledRequest = AuthorizedRequest(
+                    HttpMethod.Patch, $"/api/v1/customer/service-requests/{request.Id}/cancel", customer);
+                Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(cancelledRequest)).StatusCode);
+
+                var matchingProfessional = await application.CreateProfessionalAsync(customer.ServiceId);
+                try
+                {
+                    using var cancelled = AuthorizedProfessionalJsonRequest(
+                        HttpMethod.Post, "/api/v1/professional/quotations",
+                        matchingProfessional,
+                        new { serviceRequestId = request.Id, amount = 1000m, description = "Cancelled" });
+                    Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(cancelled)).StatusCode);
+                }
+                finally
+                {
+                    await application.DeleteProfessionalAsync(matchingProfessional);
+                }
+
+                var expired = DomainServiceRequest.Create(
+                    Guid.NewGuid(), customer.ProfileId, customer.ServiceId, "Expired synthetic request",
+                    ServiceRequestType.KnownProblem, false, "Synthetic address", "Synthetic city",
+                    null, null, null, 17.4m, 78.4m, DateTimeOffset.UtcNow.AddDays(-8));
+                await application.InsertRequestAsync(expired);
+                var expiredProfessional = await application.CreateProfessionalAsync(customer.ServiceId);
+                using var expiredSubmit = AuthorizedProfessionalJsonRequest(
+                    HttpMethod.Post, "/api/v1/professional/quotations",
+                    expiredProfessional,
+                    new { serviceRequestId = expired.Id, amount = 1000m, description = "Expired" });
+                Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(expiredSubmit)).StatusCode);
+                await application.DeleteProfessionalAsync(expiredProfessional);
+            }
+            finally
+            {
+                await application.DeleteProfessionalAsync(unrelatedProfessional);
+                await application.DeleteCustomerAsync(customer);
+            }
+        }
+
+        [Fact]
+        public async Task CustomerAndOwnCustomerAccountCannotDiscoverOrSubmitProfessionally()
+        {
+            var customer = await application.CreateCustomerAsync();
+            try
+            {
+                using var anonymousDiscovery = new HttpRequestMessage(HttpMethod.Get, "/api/v1/professional/requests");
+                Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(anonymousDiscovery)).StatusCode);
+
+                using var customerDiscovery = AuthorizedRequest(HttpMethod.Get, "/api/v1/professional/requests", customer);
+                Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(customerDiscovery)).StatusCode);
+            }
+            finally
+            {
+                await application.DeleteCustomerAsync(customer);
+            }
+        }
+
+        [Fact]
+        public async Task UserWithBothProfilesCannotQuoteAgainstOwnCustomerRequest()
+        {
+            var customer = await application.CreateCustomerAsync();
+            var dual = await application.CreateDualProfileAsync(customer.ServiceId);
+            var request = DomainServiceRequest.Create(
+                Guid.NewGuid(), dual.CustomerProfileId!.Value, customer.ServiceId,
+                "Own synthetic request", ServiceRequestType.KnownProblem, false,
+                "Synthetic address", "Synthetic city", null, null, null, 17.4m, 78.4m,
+                DateTimeOffset.UtcNow);
+            await application.InsertRequestAsync(request);
+            try
+            {
+                using var discovery = AuthorizedProfessionalRequest(
+                    HttpMethod.Get, "/api/v1/professional/requests", dual);
+                var response = await client.SendAsync(discovery);
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                var page = await response.Content.ReadFromJsonAsync<Page<ProfessionalRequestInfo>>();
+                Assert.DoesNotContain(page!.Items, item => item.Id == request.Id);
+
+                using var submit = AuthorizedProfessionalJsonRequest(
+                    HttpMethod.Post, "/api/v1/professional/quotations",
+                    dual, new { serviceRequestId = request.Id, amount = 1000m, description = "Own request" });
+                Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(submit)).StatusCode);
+            }
+            finally
+            {
+                await application.DeleteProfessionalAsync(dual);
+                await application.DeleteCustomerAsync(customer);
+            }
+        }
+
+        [Fact]
+        public async Task ProfessionalCannotReadAnotherProfessionalsQuotation()
+        {
+            var customer = await application.CreateCustomerAsync();
+            var professionalA = await application.CreateProfessionalAsync(customer.ServiceId);
+            var professionalB = await application.CreateProfessionalAsync(customer.ServiceId);
+            try
+            {
+                var created = await CreateRequestAsync(customer, customer.ServiceId);
+                var request = await created.Content.ReadFromJsonAsync<ServiceRequestInfo>();
+                Assert.NotNull(request);
+                using var submit = AuthorizedProfessionalJsonRequest(
+                    HttpMethod.Post, "/api/v1/professional/quotations",
+                    professionalA, new { serviceRequestId = request.Id, amount = 1200m, description = "Private" });
+                var submitted = await client.SendAsync(submit);
+                Assert.Equal(HttpStatusCode.Created, submitted.StatusCode);
+                var quote = await submitted.Content.ReadFromJsonAsync<QuotationInfo>();
+                Assert.NotNull(quote);
+
+                using var read = AuthorizedProfessionalRequest(
+                    HttpMethod.Get, $"/api/v1/professional/quotations/{quote.Id}", professionalB);
+                Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(read)).StatusCode);
+            }
+            finally
+            {
+                await application.DeleteProfessionalAsync(professionalA);
+                await application.DeleteProfessionalAsync(professionalB);
+                await application.DeleteCustomerAsync(customer);
+            }
+        }
+
+        [Fact]
+        public async Task QuotationAndRequestExpiryProcessorsRespectActiveQuotation()
+        {
+            var customer = await application.CreateCustomerAsync();
+            var professional = await application.CreateProfessionalAsync(customer.ServiceId);
+            try
+            {
+                var request = DomainServiceRequest.Create(
+                    Guid.NewGuid(), customer.ProfileId, customer.ServiceId, "Expiry synthetic request",
+                    ServiceRequestType.KnownProblem, false, "Synthetic address", "Synthetic city",
+                    null, null, null, 17.4m, 78.4m, DateTimeOffset.UtcNow.AddDays(-8));
+                await application.InsertRequestAsync(request);
+
+                var quote = DomainQuotation.Create(
+                    Guid.NewGuid(), request.Id, professional.ProfileId, 1250m, "Expiry test",
+                    DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow);
+                await application.InsertQuotationAsync(quote);
+
+                var requestProcessor = application.Services.GetRequiredService<IServiceRequestExpiryProcessor>();
+                Assert.Equal(0, await requestProcessor.CloseExpiredAsync(DateTimeOffset.UtcNow, CancellationToken.None));
+                Assert.Equal(ServiceRequestStatus.Open,
+                    (await application.ReadRequestAsync(request.Id))!.Status);
+
+                var quotationProcessor = application.Services.GetRequiredService<IQuotationExpiryProcessor>();
+                Assert.Equal(1, await quotationProcessor.ExpireDueAsync(DateTimeOffset.UtcNow, CancellationToken.None));
+                Assert.Equal(QuotationStatus.Expired,
+                    (await application.ReadQuotationAsync(quote.Id))!.Status);
+
+                Assert.Equal(1, await requestProcessor.CloseExpiredAsync(DateTimeOffset.UtcNow, CancellationToken.None));
+            }
+            finally
+            {
+                await application.DeleteProfessionalAsync(professional);
+                await application.DeleteCustomerAsync(customer);
+            }
+        }
+
     private async Task<HttpResponseMessage> CreateRequestAsync(TestApplication.TestCustomer customer, Guid serviceId)
     {
         using var request = AuthorizedRequest(HttpMethod.Post, "/api/v1/customer/service-requests", customer);
@@ -247,6 +584,27 @@ public sealed class ServiceRequestSqlServerTests : IClassFixture<ServiceRequestS
     {
         var request = new HttpRequestMessage(method, path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", customer.AccessToken);
+        return request;
+    }
+
+    private static HttpRequestMessage AuthorizedProfessionalRequest(
+        HttpMethod method,
+        string path,
+        TestApplication.TestProfessional professional)
+    {
+        var request = new HttpRequestMessage(method, path);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", professional.AccessToken);
+        return request;
+    }
+
+    private static HttpRequestMessage AuthorizedProfessionalJsonRequest(
+        HttpMethod method,
+        string path,
+        TestApplication.TestProfessional professional,
+        object body)
+    {
+        var request = AuthorizedProfessionalRequest(method, path, professional);
+        request.Content = JsonContent.Create(body);
         return request;
     }
 
@@ -296,6 +654,7 @@ public sealed class ServiceRequestSqlServerTests : IClassFixture<ServiceRequestS
             RequiresInspection = false,
             AddressLine = "Synthetic test address",
             City = city,
+            Locality = "Synthetic locality",
             State = "Synthetic state",
             PostalCode = postalCode,
             Landmark = "Synthetic landmark",
@@ -362,6 +721,111 @@ public sealed class ServiceRequestSqlServerTests : IClassFixture<ServiceRequestS
             return new TestCustomer(user.Id, profile.Id, category.Id, service.Id, token);
         }
 
+        public async Task<TestProfessional> CreateProfessionalAsync(Guid serviceId)
+        {
+            var id = Guid.NewGuid().ToString("N");
+            var now = DateTimeOffset.UtcNow;
+            var user = new ApplicationUser
+            {
+                Id = id,
+                UserName = $"{id}@example.invalid",
+                NormalizedUserName = $"{id}@EXAMPLE.INVALID",
+                Email = $"{id}@example.invalid",
+                NormalizedEmail = $"{id}@EXAMPLE.INVALID",
+                PhoneNumber = "1234567890",
+                NormalizedPhoneNumber = id,
+                FullName = "Synthetic Professional",
+                EmailConfirmed = true
+            };
+            var profile = new ProfessionalProfile
+            {
+                Id = Guid.NewGuid(),
+                UserId = user.Id,
+                IsVerified = false,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+            await using var db = CreateDbContext();
+            db.Users.Add(user);
+            db.ProfessionalProfiles.Add(profile);
+            if (await db.Services.AnyAsync(service => service.Id == serviceId))
+            {
+                db.ProfessionalServices.Add(new ProfessionalService
+                {
+                    Id = Guid.NewGuid(),
+                    ProfessionalProfileId = profile.Id,
+                    ServiceId = serviceId,
+                    ExperienceYears = 5,
+                    Description = "Synthetic",
+                    IsActive = true,
+                    CreatedAt = now,
+                    UpdatedAt = now
+                });
+            }
+            await db.SaveChangesAsync();
+            var account = new AccountInfo(user.Id, user.FullName, user.Email!, user.PhoneNumber!,
+                [AccountRoles.Professional], null,
+                new ProfessionalProfileInfo(profile.Id, profile.IsVerified, profile.CreatedAt, profile.UpdatedAt));
+            var token = Services.GetRequiredService<TokenService>().Create(account).AccessToken;
+            return new TestProfessional(user.Id, profile.Id, serviceId, token);
+        }
+
+        public async Task<TestProfessional> CreateDualProfileAsync(Guid serviceId)
+        {
+            var id = Guid.NewGuid().ToString("N");
+            var now = DateTimeOffset.UtcNow;
+            var user = new ApplicationUser
+            {
+                Id = id,
+                UserName = $"{id}@example.invalid",
+                NormalizedUserName = $"{id}@EXAMPLE.INVALID",
+                Email = $"{id}@example.invalid",
+                NormalizedEmail = $"{id}@EXAMPLE.INVALID",
+                PhoneNumber = "1234567890",
+                NormalizedPhoneNumber = id,
+                FullName = "Synthetic Dual Profile",
+                EmailConfirmed = true
+            };
+            var customerProfile = new CustomerProfile
+            {
+                Id = Guid.NewGuid(),
+                UserId = user.Id,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+            var professionalProfile = new ProfessionalProfile
+            {
+                Id = Guid.NewGuid(),
+                UserId = user.Id,
+                IsVerified = false,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+            await using var db = CreateDbContext();
+            db.Users.Add(user);
+            db.CustomerProfiles.Add(customerProfile);
+            db.ProfessionalProfiles.Add(professionalProfile);
+            if (await db.Services.AnyAsync(service => service.Id == serviceId))
+            {
+                db.ProfessionalServices.Add(new ProfessionalService
+                {
+                    Id = Guid.NewGuid(),
+                    ProfessionalProfileId = professionalProfile.Id,
+                    ServiceId = serviceId,
+                    ExperienceYears = 3,
+                    IsActive = true,
+                    CreatedAt = now,
+                    UpdatedAt = now
+                });
+            }
+            await db.SaveChangesAsync();
+            var account = new AccountInfo(user.Id, user.FullName, user.Email!, user.PhoneNumber!,
+                [AccountRoles.Customer, AccountRoles.Professional], null,
+                new ProfessionalProfileInfo(professionalProfile.Id, false, now, now));
+            var token = Services.GetRequiredService<TokenService>().Create(account).AccessToken;
+            return new TestProfessional(user.Id, professionalProfile.Id, serviceId, token, customerProfile.Id);
+        }
+
         public async Task SetServiceActiveAsync(Guid serviceId, bool active)
         {
             await using var db = CreateDbContext();
@@ -399,6 +863,33 @@ public sealed class ServiceRequestSqlServerTests : IClassFixture<ServiceRequestS
             return await db.ServiceRequests.AsNoTracking().SingleOrDefaultAsync(request => request.Id == id);
         }
 
+        public async Task InsertQuotationAsync(DomainQuotation quotation)
+        {
+            await using var db = CreateDbContext();
+            db.Quotations.Add(quotation);
+            await db.SaveChangesAsync();
+        }
+
+        public async Task<DomainQuotation?> ReadQuotationAsync(Guid id)
+        {
+            await using var db = CreateDbContext();
+            return await db.Quotations.AsNoTracking().SingleOrDefaultAsync(quotation => quotation.Id == id);
+        }
+
+        public async Task DeleteProfessionalAsync(TestProfessional professional)
+        {
+            await using var db = CreateDbContext();
+            await db.Quotations.Where(quotation => quotation.ProfessionalProfileId == professional.ProfileId)
+                .ExecuteDeleteAsync();
+            await db.ProfessionalServices.Where(association => association.ProfessionalProfileId == professional.ProfileId)
+                .ExecuteDeleteAsync();
+            if (professional.CustomerProfileId.HasValue)
+                await db.ServiceRequests.Where(request => request.CustomerProfileId == professional.CustomerProfileId)
+                    .ExecuteDeleteAsync();
+            await db.ProfessionalProfiles.Where(profile => profile.Id == professional.ProfileId).ExecuteDeleteAsync();
+            await db.Users.Where(user => user.Id == professional.UserId).ExecuteDeleteAsync();
+        }
+
         public async Task DeleteCustomerAsync(TestCustomer customer)
         {
             await using var db = CreateDbContext();
@@ -419,5 +910,12 @@ public sealed class ServiceRequestSqlServerTests : IClassFixture<ServiceRequestS
             Guid CategoryId,
             Guid ServiceId,
             string AccessToken);
+
+        public sealed record TestProfessional(
+            string UserId,
+            Guid ProfileId,
+            Guid ServiceId,
+            string AccessToken,
+            Guid? CustomerProfileId = null);
     }
 }

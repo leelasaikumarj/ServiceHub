@@ -163,6 +163,19 @@ The customer evaluates the available quotations and proceeds with one profession
 | QUO-010 | A cancelled booking connection must result in the associated quotation being marked Cancelled, not Rejected. | Update the quotation according to the cancellation workflow. | Confirmed |
 | QUO-011 | The same professional's duplicate quotation for one request must be prevented if the one-original-quotation model is approved. | Reject duplicate original quotations. | Proposed |
 
+### Phase 4 enforced rules
+
+- The request must be Open and unexpired.
+- The active ProfessionalProfile must be associated with the request's active service through an
+  active ProfessionalServices record.
+- The professional cannot submit against a request owned by the same Identity user.
+- The professional cannot submit a second original quotation for the same request.
+- SQL Server uniqueness and serializable application transactions prevent concurrent duplicates.
+- The original amount is immutable. Only `Submitted`, `Expired`, `Cancelled`, and `Rejected`
+  quotation statuses are defined for this phase.
+- Quotation expiry is the earlier of submission plus seven days and the request expiry timestamp.
+  Completion-based expiry remains deferred until service completion exists.
+
 **Important:** Whether a professional can submit a replacement quotation after an earlier quotation is rejected or cancelled requires final lifecycle approval.
 
 ---

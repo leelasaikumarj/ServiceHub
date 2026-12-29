@@ -153,6 +153,16 @@ These are proposed statuses and require approval.
 6. Rejecting one quotation must not affect other quotations.
 7. If a booking connection is cancelled, the associated quotation is marked Cancelled, not Rejected (BD-07).
 8. The original quotation amount must never be overwritten by a negotiated amount.
+
+## 4.5 Phase 4 Implemented Lifecycle
+
+- Submitted quotations are original immutable offers.
+- Submitted quotations become Expired through the database-backed one-minute expiry processor
+  when `ExpiresAt` is reached.
+- Cancelled and Rejected statuses are retained for later workflow transitions; Phase 4 does not
+  expose customer acceptance, rejection, negotiation or booking transitions.
+- One Submitted original quotation is allowed per professional profile and service request.
+- Multiple professional profiles may submit quotations for the same request.
 9. Only the customer owning the request can accept or reject its quotations.
 
 # 5. Inspection Lifecycle

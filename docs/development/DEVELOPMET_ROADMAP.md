@@ -654,6 +654,13 @@ Rejecting one quotation does not reject other quotations.
 
 Only one active booking connection may exist for a request. 
 
+## Phase 4 implementation status
+
+The professional discovery and original-quotation workflow is implemented. It includes
+owner-scoped discovery, immutable submitted offers, one original offer per professional/request,
+multiple professionals per request, quotation expiry, and professional frontend dashboard/list/detail
+pages. Customer acceptance, rejection, negotiation, booking, and revised offers remain deferred.
+
  
 
 Phase 8 – Inspection Workflow 

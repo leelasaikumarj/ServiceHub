@@ -30,6 +30,10 @@ public sealed class CreateServiceRequestRequest
     [Required, StringLength(100), RegularExpression(@".*\S.*", MatchTimeoutInMilliseconds = 100)]
     public string City { get; init; } = "";
 
+    /// <summary>Gets the optional general locality shared with professionals.</summary>
+    [StringLength(100)]
+    public string? Locality { get; init; }
+
     /// <summary>Gets the optional state of the selected address.</summary>
     [StringLength(100)]
     public string? State { get; init; }
@@ -79,6 +83,7 @@ public sealed record ServiceRequestInfo(
     bool RequiresInspection,
     string AddressLine,
     string? City,
+    string? Locality,
     string? State,
     string? PostalCode,
     string? Landmark,

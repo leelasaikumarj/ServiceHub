@@ -27,3 +27,27 @@
   protection remains a required extension before those future relationships are introduced.
 - Attachments, saved locations, Photon/map selection and professional request discovery are
   not implemented. Phase 3 remains in progress pending final migration, UI and test verification.
+
+## Phase 4 — in progress
+
+- Professional discovery endpoints list matching Open, unexpired, active-catalogue requests.
+- Quotation submission and professional-owned quotation APIs are implemented.
+- `Quotations` uses a unique `(ProfessionalProfileId, ServiceRequestId)` index and restricted
+  relationships.
+- Migration `20261229072824_Phase4ProfessionalQuotations` was applied to the existing
+  `ServiceHub` database. Counts of existing customer, professional, category, service,
+  ProfessionalServices and ServiceRequest rows were unchanged; individual row contents were not compared.
+- Customer-owned quotation list, detail and dashboard APIs and customer pages were added. Migration
+  `20261229093116_Phase4RequestLocality` added an optional locality to the existing database.
+- The full backend suite passed 52 tests using an isolated SQL database, a synthetic User Secrets
+  identifier and serial test collections. An initial parallel run failed with disposed test hosts;
+  another failed because the isolated host lacked JWT configuration.
+- Browser verification of the new pages remains outstanding. Attempts to run a synthetic mocked
+  flow did not complete, and existing user sessions were not used.
+- Frontend lint passed; frontend production build passed with the existing bundle-size advisory.
+- Inspection fee configuration and service-completion expiry remain deferred to later approved
+  workflows. Customer acceptance, rejection, negotiation, booking and revised offers are not
+  implemented.
+- Current quotation expiry is capped by request expiry; the request expiry and quotation worker
+  interactions need further review. The earlier quotation migration's rollback drops the quotation
+  table and must not be used where quotation data must be retained.

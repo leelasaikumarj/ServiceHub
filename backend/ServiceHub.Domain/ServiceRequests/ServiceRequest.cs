@@ -1,5 +1,6 @@
 using ServiceHub.Domain.Catalogue;
 using ServiceHub.Domain.Profiles;
+using ServiceHub.Domain.Quotations;
 
 namespace ServiceHub.Domain.ServiceRequests;
 
@@ -38,6 +39,9 @@ public sealed class ServiceRequest
     /// <summary>Gets the city of the selected address, when supplied.</summary>
     public string? City { get; private set; }
 
+    /// <summary>Gets the customer-supplied general locality shared with professionals.</summary>
+    public string? Locality { get; private set; }
+
     /// <summary>Gets the state of the selected address, when supplied.</summary>
     public string? State { get; private set; }
 
@@ -73,6 +77,7 @@ public sealed class ServiceRequest
 
     /// <summary>Gets the SQL Server concurrency token used to protect lifecycle transitions.</summary>
     public byte[] RowVersion { get; private set; } = [];
+    public ICollection<Quotation> Quotations { get; private set; } = new List<Quotation>();
 
     /// <summary>Creates an open request with a seven-day expiry and an immutable location snapshot.</summary>
     /// <param name="id">The generated request identifier.</param>
@@ -89,6 +94,7 @@ public sealed class ServiceRequest
     /// <param name="latitude">The selected latitude in decimal degrees.</param>
     /// <param name="longitude">The selected longitude in decimal degrees.</param>
     /// <param name="now">The current UTC time.</param>
+    /// <param name="locality">The optional general locality shared with professionals.</param>
     /// <returns>A new open service request.</returns>
     /// <exception cref="ArgumentException">A required identifier or value is invalid.</exception>
     public static ServiceRequest Create(
@@ -105,7 +111,8 @@ public sealed class ServiceRequest
         string? landmark,
         decimal latitude,
         decimal longitude,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        string? locality = null)
     {
         if (id == Guid.Empty || customerProfileId == Guid.Empty || serviceId == Guid.Empty)
             throw new ArgumentException("Request and owner identifiers must be valid.");
@@ -117,8 +124,8 @@ public sealed class ServiceRequest
             throw new ArgumentException("A service address is required and must be at most 500 characters.");
         if (string.IsNullOrWhiteSpace(city) || city.Length > 100)
             throw new ArgumentException("A city is required and must be at most 100 characters.");
-        if (state?.Length > 100 || landmark?.Length > 250)
-            throw new ArgumentException("The state or landmark is too long.");
+        if (state?.Length > 100 || landmark?.Length > 250 || locality?.Length > 100)
+            throw new ArgumentException("The state, locality or landmark is too long.");
         if (!string.IsNullOrWhiteSpace(postalCode) &&
             (postalCode.Length != 6 || postalCode.Any(character => character is < '0' or > '9')))
             throw new ArgumentException("The PIN code must contain six digits.");
@@ -135,6 +142,7 @@ public sealed class ServiceRequest
             RequiresInspection = requiresInspection,
             AddressLine = addressLine.Trim(),
             City = city.Trim(),
+            Locality = string.IsNullOrWhiteSpace(locality) ? null : locality.Trim(),
             State = string.IsNullOrWhiteSpace(state) ? null : state.Trim(),
             PostalCode = string.IsNullOrWhiteSpace(postalCode) ? null : postalCode,
             Landmark = string.IsNullOrWhiteSpace(landmark) ? null : landmark.Trim(),

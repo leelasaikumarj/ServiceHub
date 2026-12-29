@@ -424,6 +424,13 @@ Recommended unique index:
 
 This enforces one original quotation per professional per request.
 
+### Phase 4 implementation
+
+The implemented SQL table is named `Quotations` and uses the EF Core migration
+`20261229072824_Phase4ProfessionalQuotations`. It is linked to `ServiceRequests` and
+`ProfessionalProfiles` with restricted deletion. The unique index is
+`ProfessionalProfileId + ServiceRequestId`. Existing request and profile rows are unchanged.
+
 # 10. Inspection Table
 
 ## 10.1 InspectionRecords

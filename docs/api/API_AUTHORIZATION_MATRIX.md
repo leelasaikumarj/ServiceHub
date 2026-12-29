@@ -253,6 +253,26 @@ Rules:
 8. Only the customer who owns the request can accept or reject its quotations.
 9. Quotation acceptance must check whether the quotation is still valid.
 10. The backend must enforce the one-active-booking-connection-per-request rule.
+
+## 9.1 Phase 4 Implemented Endpoints
+
+| Endpoint | Method | Allowed Role | Owner/eligibility rule |
+|---|---|---|---|
+| `/api/v1/professional/requests` | GET | Professional | Active ProfessionalProfile; active matching ProfessionalServices association |
+| `/api/v1/professional/requests/{id}` | GET | Professional | Matching association and eligible Open/unexpired request |
+| `/api/v1/professional/requests/{id}/quotation-status` | GET | Professional | Matching association; quote status is filtered to the same professional |
+| `/api/v1/professional/quotations` | POST | Professional | Eligible request; no duplicate original quotation; cannot own the request as a customer |
+| `/api/v1/professional/quotations` | GET | Professional | Quotations owned by the authenticated professional |
+| `/api/v1/professional/quotations/{id}` | GET | Professional | Quotation owner only |
+| `/api/v1/professional/quotations/summary` | GET | Professional | Counts for the authenticated professional |
+| `/api/v1/customer/quotations` | GET | Customer | Only quotations against requests owned by the authenticated customer |
+| `/api/v1/customer/quotations/{id}` | GET | Customer | Only when the associated request belongs to the authenticated customer; otherwise 404 |
+| `/api/v1/customer/quotations/summary` | GET | Customer | Counts only for requests owned by the authenticated customer |
+
+Professional request and quotation views omit address line, landmark and contact details. They may
+show the customer-entered general locality, city, state, PIN and precise coordinates. Coordinates
+can identify a precise address; free-text descriptions and locality must not include private details.
+Customers can view their own complete location. Customer quotation routes are read-only.
 11. Admin can inspect quotation records but must not silently modify their original amounts.
 
 # 10. Inspection Authorization

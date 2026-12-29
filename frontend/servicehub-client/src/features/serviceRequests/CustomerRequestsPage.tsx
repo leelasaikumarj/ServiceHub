@@ -42,7 +42,7 @@ export function CreateServiceRequestPage() {
   const [requiresInspection, setRequiresInspection] = useState('');
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState<LocationValue>({
-    addressLine: '', city: '', state: '', postalCode: '', landmark: '', latitude: '', longitude: '',
+    addressLine: '', city: '', locality: '', state: '', postalCode: '', landmark: '', latitude: '', longitude: '',
   });
   const [locationConfirmed, setLocationConfirmed] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -88,6 +88,7 @@ export function CreateServiceRequestPage() {
         requiresInspection: requiresInspection === 'true',
         addressLine: location.addressLine,
         city: location.city,
+        locality: location.locality.trim() || null,
         state: location.state.trim() || null,
         postalCode: location.postalCode || null,
         landmark: location.landmark.trim() || null,
@@ -133,6 +134,7 @@ export function CreateServiceRequestPage() {
       </TextField>
       <TextField label="Describe the problem or requirement" required multiline minRows={4}
         value={description} onChange={event => setDescription(event.target.value)}
+        helperText="Professionals can read this description. Do not include your phone number or full address."
         slotProps={{ htmlInput: { maxLength: 3000 } }} />
       <LocationSelector value={location} confirmed={locationConfirmed}
         onChange={next => { setLocation(next); setLocationConfirmed(false); }}
@@ -242,6 +244,7 @@ export function CustomerRequestDetailsPage() {
       <Typography>Description: {request.description}</Typography>
       <Typography>Service address: {request.addressLine}</Typography>
       {request.city && <Typography>City: {request.city}</Typography>}
+      {request.locality && <Typography>General locality: {request.locality}</Typography>}
       {request.state && <Typography>State: {request.state}</Typography>}
       {request.postalCode && <Typography>PIN code: {request.postalCode}</Typography>}
       {request.landmark && <Typography>Landmark: {request.landmark}</Typography>}

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using ServiceHub.Domain.Profiles;
 using ServiceHub.Domain.Catalogue;
 using ServiceHub.Domain.ServiceRequests;
+using ServiceHub.Domain.Quotations;
 using ServiceHub.Infrastructure.Identity;
 
 namespace ServiceHub.Infrastructure.Persistence;
@@ -21,6 +22,7 @@ public sealed class ServiceHubDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Service> Services => Set<Service>();
     public DbSet<ProfessionalService> ProfessionalServices => Set<ProfessionalService>();
     public DbSet<ServiceRequest> ServiceRequests => Set<ServiceRequest>();
+    public DbSet<Quotation> Quotations => Set<Quotation>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -77,6 +79,7 @@ public sealed class ServiceHubDbContext : IdentityDbContext<ApplicationUser>
             entity.Property(request => request.RequestType).HasConversion<string>().HasMaxLength(32).IsRequired();
             entity.Property(request => request.AddressLine).HasMaxLength(500).IsRequired();
             entity.Property(request => request.City).HasMaxLength(100);
+            entity.Property(request => request.Locality).HasMaxLength(100);
             entity.Property(request => request.State).HasMaxLength(100);
             entity.Property(request => request.PostalCode).HasMaxLength(6);
             entity.Property(request => request.Landmark).HasMaxLength(250);
@@ -96,6 +99,27 @@ public sealed class ServiceHubDbContext : IdentityDbContext<ApplicationUser>
                 table.HasCheckConstraint("CK_ServiceRequests_Longitude", "[Longitude] >= -180 AND [Longitude] <= 180");
                 table.HasCheckConstraint("CK_ServiceRequests_RequestType", "[RequestType] IN ('KnownProblem', 'NeedsInspection')");
                 table.HasCheckConstraint("CK_ServiceRequests_Status", "[Status] IN ('Open', 'Closed', 'Cancelled')");
+            });
+
+            builder.Entity<Quotation>(entity =>
+            {
+                entity.Property(quotation => quotation.OriginalAmount).HasPrecision(18, 2).IsRequired();
+                entity.Property(quotation => quotation.Description).HasMaxLength(2000);
+                entity.Property(quotation => quotation.Status).HasConversion<string>().HasMaxLength(30).IsRequired();
+                entity.Property(quotation => quotation.RowVersion).IsRowVersion();
+                entity.HasIndex(quotation => new { quotation.ProfessionalProfileId, quotation.ServiceRequestId })
+                    .IsUnique();
+                entity.HasIndex(quotation => new { quotation.Status, quotation.ExpiresAt });
+                entity.HasOne(quotation => quotation.ServiceRequest).WithMany(request => request.Quotations)
+                    .HasForeignKey(quotation => quotation.ServiceRequestId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(quotation => quotation.ProfessionalProfile).WithMany()
+                    .HasForeignKey(quotation => quotation.ProfessionalProfileId).OnDelete(DeleteBehavior.Restrict);
+                entity.ToTable("Quotations", table =>
+                {
+                    table.HasCheckConstraint("CK_Quotations_OriginalAmount", "[OriginalAmount] > 0");
+                    table.HasCheckConstraint("CK_Quotations_Status",
+                        "[Status] IN ('Submitted','Expired','Cancelled','Rejected')");
+                });
             });
         });
 

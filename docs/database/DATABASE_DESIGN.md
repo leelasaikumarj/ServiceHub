@@ -1063,6 +1063,20 @@ Multiple professionals can submit quotations for the same service request.
 
 The customer can evaluate these quotations and proceed with one professional at a time. 
 
+### Phase 4 quotation entity
+
+Phase 4 adds the `Quotations` table with `Id`, `ServiceRequestId`,
+`ProfessionalProfileId`, `OriginalAmount`, `Description`, `Status`, `SubmittedAt`,
+`ExpiresAt`, `CreatedAt`, `UpdatedAt`, and `RowVersion`.
+
+- Foreign keys use `Restrict` delete behavior.
+- `OriginalAmount` is positive and stored as `decimal(18,2)`.
+- A unique index on `(ProfessionalProfileId, ServiceRequestId)` prevents duplicate original
+  quotations while allowing multiple professionals to quote the same request.
+- Status values are `Submitted`, `Expired`, `Cancelled`, and `Rejected`.
+- Migration `20261229072824_Phase4ProfessionalQuotations` is additive and preserves existing
+  ServiceRequest and profile records.
+
 A submitted quotation is immutable. 
 
 7.5 Negotiation Management 

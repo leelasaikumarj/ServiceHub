@@ -316,6 +316,22 @@ flowchart TD
 
 The customer receives multiple independent quotations for comparison.
 
+## 6.6 Phase 4 Implementation
+
+1. The professional discovery query resolves the authenticated professional profile.
+2. It includes only Open, unexpired requests whose service and category are active and whose
+   service is associated with an active ProfessionalServices record.
+3. It excludes requests owned by the same Identity user that has a CustomerProfile.
+4. Each eligible professional may submit one original quotation for a request.
+5. SQL Server enforces `ServiceRequestId + ProfessionalProfileId` uniqueness.
+6. Quotation validity expires at the earlier of submission plus seven days and the request expiry
+   timestamp. Service-completion expiry remains deferred until the service-completion workflow is
+   implemented.
+7. The one-minute quotation expiry processor changes due Submitted quotations to Expired.
+8. A request remains Open when an active Submitted quotation exists. When its active quotations
+   expire or are cancelled/rejected, normal request expiry processing may close it if due.
+9. Customer acceptance, booking, negotiation and professional revisions are deferred.
+
 ---
 
 # 7. Workflow 6 – Customer Reviews and Rejects Quotations

@@ -15,6 +15,7 @@ export interface ServiceRequest {
   requiresInspection: boolean;
   addressLine: string;
   city: string | null;
+  locality: string | null;
   state: string | null;
   postalCode: string | null;
   landmark: string | null;
@@ -35,6 +36,7 @@ export interface CreateServiceRequest {
   requiresInspection: boolean;
   addressLine: string;
   city: string;
+  locality: string | null;
   state: string | null;
   postalCode: string | null;
   landmark: string | null;

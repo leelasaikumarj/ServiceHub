@@ -297,6 +297,13 @@ This is a central ServiceHub experience.
 
 ## 4.7 Quotations Page
 
+**Implemented Phase 4 view:** Received Quotations groups the authenticated customer's quotations by
+request within each page and links to read-only details. A request can continue on another page.
+The dashboard shows request and quotation counts. Acceptance, rejection and negotiation remain
+unimplemented. Estimated duration is not stored. Professionals see general locality, city, state,
+PIN and a map of exact coordinates, not the saved address line, landmark or phone number. Customers
+are warned that exact coordinates can reveal a precise address and that locality is shared.
+
 Display quotations received from different professionals.
 
 Each quotation card should include:
