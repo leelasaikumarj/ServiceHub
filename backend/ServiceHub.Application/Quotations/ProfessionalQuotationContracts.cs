@@ -23,6 +23,7 @@ public sealed class SubmitQuotationRequest
     [Required, Range(typeof(decimal), "0.01", "9999999999999999.99")]
     public decimal? Amount { get; init; }
     [StringLength(2000)] public string? Description { get; init; }
+    public bool? InspectionIsPaid { get; init; }
 }
 
 public sealed record ProfessionalRequestInfo(
@@ -44,7 +45,13 @@ public sealed record ProfessionalRequestInfo(
     DateTimeOffset CreatedAt,
     DateTimeOffset ExpiresAt,
     bool HasSubmittedQuotation,
-    QuotationSummaryInfo? SubmittedQuotation);
+    QuotationSummaryInfo? SubmittedQuotation,
+    string CustomerDisplayName,
+    Guid CustomerProfileId,
+    string InspectionAssignmentStatus,
+    string? AddressLine,
+    string? Landmark,
+    decimal? ConfiguredInspectionFee);
 
 public sealed record QuotationSummaryInfo(
     Guid Id,
@@ -75,7 +82,15 @@ public sealed record QuotationInfo(
     DateTimeOffset SubmittedAt,
     DateTimeOffset ExpiresAt,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    bool? InspectionIsPaid,
+    decimal? InspectionFeeSnapshot,
+    string RequestType,
+    string CustomerDisplayName,
+    Guid CustomerProfileId,
+    string InspectionAssignmentStatus,
+    string? AddressLine,
+    string? Landmark);
 
 public sealed record ProfessionalQuotationSummary(
     int AvailableRequests,
@@ -92,6 +107,8 @@ public interface IProfessionalQuotations
 {
     Task<Page<ProfessionalRequestInfo>> ListAvailableAsync(string userId, ProfessionalRequestQuery query, CancellationToken ct);
     Task<ProfessionalRequestInfo> GetAvailableAsync(string userId, Guid requestId, CancellationToken ct);
+    Task<ProfessionalRequestInfo> AcceptInspectionAsync(string userId, Guid requestId, CancellationToken ct);
+    Task<ProfessionalRequestInfo> CompleteInspectionAsync(string userId, Guid requestId, CancellationToken ct);
     Task<QuotationInfo> SubmitAsync(string userId, SubmitQuotationRequest request, CancellationToken ct);
     Task<Page<QuotationInfo>> ListMyAsync(string userId, PageRequest page, CancellationToken ct);
     Task<QuotationInfo> GetMyAsync(string userId, Guid quotationId, CancellationToken ct);

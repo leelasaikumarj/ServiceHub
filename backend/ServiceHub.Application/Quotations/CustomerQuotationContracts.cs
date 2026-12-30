@@ -7,23 +7,33 @@ namespace ServiceHub.Application.Quotations;
 /// <param name="ServiceRequestId">The associated request reference.</param>
 /// <param name="ServiceName">The requested service name.</param>
 /// <param name="RequestDescription">The customer's request description.</param>
+/// <param name="RequiresInspection">Whether the customer requested an inspection.</param>
 /// <param name="ProfessionalName">The submitting professional's name.</param>
+/// <param name="ProfessionalProfileId">The submitting professional's profile identifier.</param>
+/// <param name="ProfessionalExperienceYears">The professional's current experience for the service, when available.</param>
 /// <param name="OriginalAmount">The original proposed amount.</param>
 /// <param name="Description">The original quotation description, if supplied.</param>
 /// <param name="Status">The quotation status.</param>
 /// <param name="SubmittedAt">The submission time.</param>
 /// <param name="ExpiresAt">The expiry time.</param>
+/// <param name="InspectionIsPaid">Whether inspection is paid, or null for direct or legacy quotations.</param>
+/// <param name="InspectionFeeSnapshot">The agreed inspection fee at submission, when available.</param>
 public sealed record CustomerQuotationInfo(
     Guid Id,
     Guid ServiceRequestId,
     string ServiceName,
     string RequestDescription,
+    bool RequiresInspection,
     string ProfessionalName,
+    Guid ProfessionalProfileId,
+    int? ProfessionalExperienceYears,
     decimal OriginalAmount,
     string? Description,
     string Status,
     DateTimeOffset SubmittedAt,
-    DateTimeOffset ExpiresAt);
+    DateTimeOffset ExpiresAt,
+    bool? InspectionIsPaid,
+    decimal? InspectionFeeSnapshot);
 
 /// <summary>Request and quotation totals belonging to the authenticated customer.</summary>
 /// <param name="TotalRequests">The total number of owned requests.</param>

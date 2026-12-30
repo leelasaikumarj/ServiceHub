@@ -62,13 +62,19 @@ public sealed class ProfessionalServiceUpdateRequest
     public string? Description { get; init; }
 }
 
+public sealed class InspectionFeeRequest
+{
+    [Required, Range(typeof(decimal), "0", "9999999999999999.99")]
+    public decimal? InspectionFee { get; init; }
+}
+
 public sealed record CategoryInfo(Guid Id, string Name, string? Description, string? ImageUrl,
     bool IsActive, int DisplayOrder, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 public sealed record ServiceInfo(Guid Id, Guid CategoryId, string Name, string? Description, string? ImageUrl,
     bool IsActive, int DisplayOrder, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 public sealed record ProfessionalServiceInfo(Guid Id, Guid ServiceId, Guid CategoryId, string ServiceName,
     string CategoryName, int ExperienceYears, string? Description, bool IsActive, bool CatalogueAvailable,
-    DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+    DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, decimal? InspectionFee = null);
 
 public sealed class CatalogueException(string message, int statusCode) : Exception(message)
 {
@@ -95,5 +101,6 @@ public interface IProfessionalServices
     Task<ProfessionalServiceInfo> GetAsync(string userId, Guid id, CancellationToken ct);
     Task<ProfessionalServiceInfo> AddAsync(string userId, ProfessionalServiceRequest request, CancellationToken ct);
     Task<ProfessionalServiceInfo> UpdateAsync(string userId, Guid id, ProfessionalServiceUpdateRequest request, CancellationToken ct);
+    Task<ProfessionalServiceInfo> SetInspectionFeeAsync(string userId, Guid id, InspectionFeeRequest request, CancellationToken ct);
     Task<ProfessionalServiceInfo> SetStatusAsync(string userId, Guid id, bool active, CancellationToken ct);
 }

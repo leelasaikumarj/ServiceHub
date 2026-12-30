@@ -3,7 +3,7 @@ import { Link, Outlet } from 'react-router-dom';
 import { useAuth } from '../features/auth/authState';
 
 export function AppLayout() {
-  const { user, logout } = useAuth();
+  const { user, restoreState, logout } = useAuth();
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'grey.50' }}>
       <AppBar position="static">
@@ -35,7 +35,7 @@ export function AppLayout() {
           {user ? <>
             <Button component={Link} to="/profile" color="inherit">Profile</Button>
             <Button onClick={logout} color="inherit">Logout</Button>
-          </> : <>
+          </> : restoreState !== 'restoring' && <>
             <Button component={Link} to="/login" color="inherit">Login</Button>
             <Button component={Link} to="/register" color="inherit">Register</Button>
           </>}

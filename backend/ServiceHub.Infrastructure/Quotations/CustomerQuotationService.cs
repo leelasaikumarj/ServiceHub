@@ -57,15 +57,27 @@ public sealed class CustomerQuotationService(ServiceHubDbContext db) : ICustomer
         join user in db.Users.AsNoTracking() on quotation.ProfessionalProfile.UserId equals user.Id
         select new QuotationRow(
             quotation.Id, quotation.ServiceRequestId, quotation.ServiceRequest.Service.Name,
-            quotation.ServiceRequest.Description, user.FullName, quotation.OriginalAmount,
-            quotation.Description, quotation.Status, quotation.SubmittedAt, quotation.ExpiresAt);
+            quotation.ServiceRequest.Description,
+            quotation.ServiceRequest.RequestType == ServiceRequestType.NeedsInspection,
+            user.FullName, quotation.ProfessionalProfileId,
+            db.ProfessionalServices
+                .Where(service => service.ProfessionalProfileId == quotation.ProfessionalProfileId
+                    && service.ServiceId == quotation.ServiceRequest.ServiceId)
+                .Select(service => (int?)service.ExperienceYears)
+                .SingleOrDefault(),
+            quotation.OriginalAmount,
+            quotation.Description, quotation.Status, quotation.SubmittedAt, quotation.ExpiresAt,
+            quotation.InspectionIsPaid, quotation.InspectionFeeSnapshot);
 
     private static CustomerQuotationInfo ToInfo(QuotationRow row) =>
-        new(row.Id, row.RequestId, row.ServiceName, row.RequestDescription, row.ProfessionalName,
-            row.Amount, row.Description, row.Status.ToString(), row.SubmittedAt, row.ExpiresAt);
+        new(row.Id, row.RequestId, row.ServiceName, row.RequestDescription, row.RequiresInspection,
+            row.ProfessionalName, row.ProfessionalProfileId, row.ProfessionalExperienceYears,
+            row.Amount, row.Description, row.Status.ToString(), row.SubmittedAt, row.ExpiresAt,
+            row.InspectionIsPaid, row.InspectionFeeSnapshot);
 
     private sealed record QuotationRow(
-        Guid Id, Guid RequestId, string ServiceName, string RequestDescription, string ProfessionalName,
+        Guid Id, Guid RequestId, string ServiceName, string RequestDescription, bool RequiresInspection,
+        string ProfessionalName, Guid ProfessionalProfileId, int? ProfessionalExperienceYears,
         decimal Amount, string? Description, QuotationStatus Status,
-        DateTimeOffset SubmittedAt, DateTimeOffset ExpiresAt);
+        DateTimeOffset SubmittedAt, DateTimeOffset ExpiresAt, bool? InspectionIsPaid, decimal? InspectionFeeSnapshot);
 }

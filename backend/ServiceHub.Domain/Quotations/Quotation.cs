@@ -15,6 +15,8 @@ public sealed class Quotation
     public ProfessionalProfile ProfessionalProfile { get; private set; } = null!;
     public decimal OriginalAmount { get; private set; }
     public string? Description { get; private set; }
+    public bool? InspectionIsPaid { get; private set; }
+    public decimal? InspectionFeeSnapshot { get; private set; }
     public QuotationStatus Status { get; private set; }
     public DateTimeOffset SubmittedAt { get; private set; }
     public DateTimeOffset ExpiresAt { get; private set; }
@@ -29,7 +31,9 @@ public sealed class Quotation
         decimal originalAmount,
         string? description,
         DateTimeOffset expiresAt,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        bool? inspectionIsPaid = null,
+        decimal? inspectionFeeSnapshot = null)
     {
         if (id == Guid.Empty || serviceRequestId == Guid.Empty || professionalProfileId == Guid.Empty)
             throw new ArgumentException("Quotation and ownership identifiers must be valid.");
@@ -37,6 +41,10 @@ public sealed class Quotation
             throw new ArgumentException("The quotation amount must be greater than zero.");
         if (description?.Length > 2000)
             throw new ArgumentException("The quotation description must be at most 2000 characters.");
+        if ((inspectionIsPaid is null) != (inspectionFeeSnapshot is null)
+            || inspectionFeeSnapshot < 0
+            || (inspectionIsPaid == false && inspectionFeeSnapshot != 0))
+            throw new ArgumentException("The inspection fee snapshot does not match the inspection option.");
 
         return new Quotation
         {
@@ -45,6 +53,8 @@ public sealed class Quotation
             ProfessionalProfileId = professionalProfileId,
             OriginalAmount = originalAmount,
             Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim(),
+            InspectionIsPaid = inspectionIsPaid,
+            InspectionFeeSnapshot = inspectionFeeSnapshot,
             Status = QuotationStatus.Submitted,
             SubmittedAt = now,
             ExpiresAt = expiresAt,

@@ -23,6 +23,8 @@ public sealed class ServiceHubDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<ProfessionalService> ProfessionalServices => Set<ProfessionalService>();
     public DbSet<ServiceRequest> ServiceRequests => Set<ServiceRequest>();
     public DbSet<Quotation> Quotations => Set<Quotation>();
+    public DbSet<InspectionAssignment> InspectionAssignments => Set<InspectionAssignment>();
+    public DbSet<InspectionRecord> InspectionRecords => Set<InspectionRecord>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -68,10 +70,15 @@ public sealed class ServiceHubDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<ProfessionalService>(entity =>
         {
             entity.Property(x => x.Description).HasMaxLength(1000);
+            entity.Property(x => x.InspectionFee).HasPrecision(18, 2);
             entity.HasIndex(x => new { x.ProfessionalProfileId, x.ServiceId }).IsUnique();
             entity.HasOne(x => x.ProfessionalProfile).WithMany().HasForeignKey(x => x.ProfessionalProfileId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(x => x.Service).WithMany().HasForeignKey(x => x.ServiceId).OnDelete(DeleteBehavior.Restrict);
-            entity.ToTable(table => table.HasCheckConstraint("CK_ProfessionalServices_ExperienceYears", "[ExperienceYears] >= 0 AND [ExperienceYears] <= 100"));
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_ProfessionalServices_ExperienceYears", "[ExperienceYears] >= 0 AND [ExperienceYears] <= 100");
+                table.HasCheckConstraint("CK_ProfessionalServices_InspectionFee", "[InspectionFee] IS NULL OR [InspectionFee] >= 0");
+            });
         });
         builder.Entity<ServiceRequest>(entity =>
         {
@@ -105,6 +112,7 @@ public sealed class ServiceHubDbContext : IdentityDbContext<ApplicationUser>
             {
                 entity.Property(quotation => quotation.OriginalAmount).HasPrecision(18, 2).IsRequired();
                 entity.Property(quotation => quotation.Description).HasMaxLength(2000);
+                entity.Property(quotation => quotation.InspectionFeeSnapshot).HasPrecision(18, 2);
                 entity.Property(quotation => quotation.Status).HasConversion<string>().HasMaxLength(30).IsRequired();
                 entity.Property(quotation => quotation.RowVersion).IsRowVersion();
                 entity.HasIndex(quotation => new { quotation.ProfessionalProfileId, quotation.ServiceRequestId })
@@ -119,7 +127,38 @@ public sealed class ServiceHubDbContext : IdentityDbContext<ApplicationUser>
                     table.HasCheckConstraint("CK_Quotations_OriginalAmount", "[OriginalAmount] > 0");
                     table.HasCheckConstraint("CK_Quotations_Status",
                         "[Status] IN ('Submitted','Expired','Cancelled','Rejected')");
+                    table.HasCheckConstraint("CK_Quotations_InspectionFee",
+                        "([InspectionIsPaid] IS NULL AND [InspectionFeeSnapshot] IS NULL) OR " +
+                        "([InspectionIsPaid] IS NOT NULL AND [InspectionFeeSnapshot] IS NOT NULL AND " +
+                        "(([InspectionIsPaid] = 0 AND [InspectionFeeSnapshot] = 0) OR " +
+                        "([InspectionIsPaid] = 1 AND [InspectionFeeSnapshot] >= 0)))");
                 });
+            });
+
+            builder.Entity<InspectionAssignment>(entity =>
+            {
+                entity.Property(assignment => assignment.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+                entity.HasIndex(assignment => assignment.ServiceRequestId)
+                    .IsUnique()
+                    .HasFilter("[Status] = 'Assigned'");
+                entity.HasIndex(assignment => new { assignment.ProfessionalProfileId, assignment.Status });
+                entity.HasOne(assignment => assignment.ServiceRequest).WithMany(request => request.InspectionAssignments)
+                    .HasForeignKey(assignment => assignment.ServiceRequestId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(assignment => assignment.ProfessionalProfile).WithMany()
+                    .HasForeignKey(assignment => assignment.ProfessionalProfileId).OnDelete(DeleteBehavior.Restrict);
+                entity.ToTable(table => table.HasCheckConstraint(
+                    "CK_InspectionAssignments_Status", "[Status] IN ('Assigned','Released')"));
+            });
+
+            builder.Entity<InspectionRecord>(entity =>
+            {
+                entity.Property(record => record.CompletedByUserId).HasMaxLength(450).IsRequired();
+                entity.HasIndex(record => record.InspectionAssignmentId).IsUnique();
+                entity.HasOne(record => record.InspectionAssignment).WithOne(assignment => assignment.InspectionRecord)
+                    .HasForeignKey<InspectionRecord>(record => record.InspectionAssignmentId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne<ApplicationUser>().WithMany()
+                    .HasForeignKey(record => record.CompletedByUserId).OnDelete(DeleteBehavior.Restrict);
             });
         });
 

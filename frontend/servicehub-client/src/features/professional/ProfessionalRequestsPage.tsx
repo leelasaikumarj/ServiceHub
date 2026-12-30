@@ -11,12 +11,15 @@ import {
   getProfessionalRequest,
   listProfessionalRequests,
   submitQuotation,
+  acceptInspectionAssignment,
+  completeInspection,
   listMyQuotations,
   getMyQuotation,
   locationLabel,
 } from './professionalQuotationApi';
 import type { ProfessionalRequestInfo, QuotationInfo } from './professionalQuotationApi';
 import { ProfessionalLocation } from './ProfessionalLocation';
+import { InspectionTerms, PartyIdentity, QuotationAmount, QuotationStatusChip } from '../../components/QuotationDisplay';
 
 function formatDate(value: string) {
   return new Date(value).toLocaleString();
@@ -64,11 +67,14 @@ export function ProfessionalRequestsPage() {
     {data?.items.map(request => <Card key={request.id}>
       <CardContent>
         <Stack spacing={1}>
+          <PartyIdentity role="Customer" name={request.customerDisplayName} id={request.customerProfileId} />
           <Typography variant="h6">{request.serviceName} - {request.categoryName}</Typography>
-          <Typography>Request reference: {request.id}</Typography>
+          <Typography variant="caption" color="text.secondary">Request reference: {request.id}</Typography>
           <Typography>{request.description}</Typography>
           <Typography>Location: {locationLabel(request)}</Typography>
-          <Typography>Inspection: {request.requiresInspection ? 'Required' : 'Not required'}</Typography>
+          <Typography>Request type: {request.requestType === 'KnownProblem' ? 'Direct Service Request' : 'Inspection Required'}</Typography>
+          {request.requestType === 'NeedsInspection' &&
+            <Typography>Inspection assignment: {request.inspectionAssignmentStatus}</Typography>}
           <Typography>Created: {formatDate(request.createdAt)} · Expires: {formatDate(request.expiresAt)}</Typography>
           {request.hasSubmittedQuotation && <Alert severity="success">Quotation submitted: {request.submittedQuotation?.status}</Alert>}
           <Button component={Link} to={`/professional/requests/${request.id}`} sx={{ alignSelf: 'flex-start' }}>
@@ -88,6 +94,7 @@ export function ProfessionalRequestDetailsPage() {
   const [request, setRequest] = useState<ProfessionalRequestInfo | null>(null);
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
+  const [inspectionPayment, setInspectionPayment] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -103,11 +110,42 @@ export function ProfessionalRequestDetailsPage() {
       setError('Amount must be greater than zero.');
       return;
     }
+    if (request.requestType === 'NeedsInspection' && !inspectionPayment) {
+      setError('Select whether the inspection is free or paid.');
+      return;
+    }
     setError('');
     setBusy(true);
     try {
-      const quotation = await submitQuotation(request.id, numericAmount, description);
+      const quotation = await submitQuotation(request.id, numericAmount, description,
+        request.requestType === 'NeedsInspection' ? inspectionPayment === 'paid' : undefined);
       navigate(`/professional/quotations/${quotation.id}`);
+    } catch (reason) {
+      setError(apiError(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function acceptInspection() {
+    if (!request || busy) return;
+    setError('');
+    setBusy(true);
+    try {
+      setRequest(await acceptInspectionAssignment(request.id));
+    } catch (reason) {
+      setError(apiError(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function markInspectionCompleted() {
+    if (!request || busy) return;
+    setError('');
+    setBusy(true);
+    try {
+      setRequest(await completeInspection(request.id));
     } catch (reason) {
       setError(apiError(reason));
     } finally {
@@ -121,21 +159,36 @@ export function ProfessionalRequestDetailsPage() {
     {!request && !error && <CircularProgress />}
     {request && <>
       <Card><CardContent><Stack spacing={1}>
+        <PartyIdentity role="Customer" name={request.customerDisplayName} id={request.customerProfileId} />
         <Typography variant="h6">{request.serviceName}</Typography>
-        <Typography>Request reference: {request.id}</Typography>
+        <Typography variant="caption" color="text.secondary">Request reference: {request.id}</Typography>
         <Typography>Category: {request.categoryName}</Typography>
-        <Typography>Type: {request.requestType}</Typography>
-        <Typography>Inspection: {request.requiresInspection ? 'Required' : 'Not required'}</Typography>
+        <Typography>Request type: {request.requestType === 'KnownProblem' ? 'Direct Service Request' : 'Inspection Required'}</Typography>
+        {request.requestType === 'NeedsInspection' &&
+          <Typography>Inspection assignment: {request.inspectionAssignmentStatus}</Typography>}
         <Typography>Description: {request.description}</Typography>
         <ProfessionalLocation location={request} />
+        {request.addressLine && <Typography>Full service address: {request.addressLine}</Typography>}
+        {request.landmark && <Typography>Landmark: {request.landmark}</Typography>}
         <Typography>Created: {formatDate(request.createdAt)}</Typography>
         <Typography>Expires: {formatDate(request.expiresAt)}</Typography>
       </Stack></CardContent></Card>
+      {request.requestType === 'NeedsInspection' && request.inspectionAssignmentStatus === 'Available' &&
+        <Button onClick={acceptInspection} variant="contained" disabled={busy} sx={{ alignSelf: 'flex-start' }}>
+          Accept inspection
+        </Button>}
+      {request.requestType === 'NeedsInspection' && request.inspectionAssignmentStatus === 'Assigned' &&
+        <Button onClick={markInspectionCompleted} variant="contained" disabled={busy} sx={{ alignSelf: 'flex-start' }}>
+          Mark inspection completed
+        </Button>}
+      {request.requestType === 'NeedsInspection' && request.inspectionAssignmentStatus === 'Completed' &&
+        <Alert severity="success">Inspection completed and recorded.</Alert>}
       {request.hasSubmittedQuotation && request.submittedQuotation
         ? <Alert severity="success">
           Original quotation submitted: ₹{request.submittedQuotation.originalAmount.toFixed(2)} ({request.submittedQuotation.status})
         </Alert>
-        : <Stack component="form" onSubmit={submit} spacing={2}>
+        : (request.requestType === 'KnownProblem' || request.inspectionAssignmentStatus === 'Completed') &&
+          <Stack component="form" onSubmit={submit} spacing={2}>
           <Typography variant="h6">Submit original quotation</Typography>
           <TextField label="Amount" required type="number" value={amount}
             onChange={event => setAmount(event.target.value)}
@@ -143,6 +196,14 @@ export function ProfessionalRequestDetailsPage() {
           <TextField label="Proposed work description" multiline minRows={3} value={description}
             onChange={event => setDescription(event.target.value)}
             slotProps={{ htmlInput: { maxLength: 2000 } }} />
+          {request.requestType === 'NeedsInspection' && <TextField select required label="Inspection fee option"
+            value={inspectionPayment} onChange={event => setInspectionPayment(event.target.value)}
+            helperText={request.configuredInspectionFee == null
+              ? 'Configure a fee on My services before offering a paid inspection.'
+              : `Paid inspection fee: ₹${request.configuredInspectionFee.toFixed(2)}; payable directly to you.`}>
+            <MenuItem value="free">No inspection fee</MenuItem>
+            <MenuItem value="paid" disabled={request.configuredInspectionFee == null}>Charge configured inspection fee</MenuItem>
+          </TextField>}
           <Button type="submit" variant="contained" disabled={busy} sx={{ alignSelf: 'flex-start' }}>
             Submit quotation
           </Button>
@@ -166,14 +227,25 @@ export function ProfessionalQuotationsPage() {
     {data?.items.map(quotation => <Card key={quotation.id}>
       <CardContent>
         <Stack spacing={1}>
-          <Typography variant="h6">{quotation.serviceName} - ₹{quotation.originalAmount.toFixed(2)}</Typography>
-          <Typography>Request reference: {quotation.serviceRequestId}</Typography>
+          <PartyIdentity role="Customer" name={quotation.customerDisplayName} id={quotation.customerProfileId} />
+          <Typography variant="h6">{quotation.serviceName}</Typography>
+          <Typography variant="caption" color="text.secondary">Request reference: {quotation.serviceRequestId}</Typography>
+          <QuotationAmount amount={quotation.originalAmount} />
+          <QuotationStatusChip status={quotation.status} />
+          <InspectionTerms required={quotation.requestType === 'NeedsInspection'}
+            isPaid={quotation.inspectionIsPaid} fee={quotation.inspectionFeeSnapshot} />
+          {quotation.requestType === 'NeedsInspection' && quotation.inspectionAssignmentStatus !== 'NotApplicable' &&
+            <Typography>Inspection assignment: {quotation.inspectionAssignmentStatus}</Typography>}
           <Typography>{quotation.requestDescription}</Typography>
           <Typography>Location: {locationLabel(quotation)}</Typography>
-          <Typography>Request created: {formatDate(quotation.requestCreatedAt)} · Expires: {formatDate(quotation.requestExpiresAt)}</Typography>
-          <Typography>Status: {quotation.status}</Typography>
-          <Typography>Submitted: {formatDate(quotation.submittedAt)}</Typography>
-          <Typography>Expires: {formatDate(quotation.expiresAt)}</Typography>
+          {quotation.addressLine && <Typography>Full service address: {quotation.addressLine}</Typography>}
+          {quotation.landmark && <Typography>Landmark: {quotation.landmark}</Typography>}
+          <Typography variant="body2" color="text.secondary">
+            Request created: {formatDate(quotation.requestCreatedAt)} · Request expires: {formatDate(quotation.requestExpiresAt)}
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            Submitted: {formatDate(quotation.submittedAt)} · Quotation expires: {formatDate(quotation.expiresAt)}
+          </Typography>
           <Button component={Link} to={`/professional/quotations/${quotation.id}`} sx={{ alignSelf: 'flex-start' }}>
             View quotation
           </Button>
@@ -197,15 +269,23 @@ export function ProfessionalQuotationDetailsPage() {
     {error && <Alert severity="error">{error}</Alert>}
     {!quotation && !error && <CircularProgress />}
     {quotation && <Card><CardContent><Stack spacing={1}>
-      <Typography variant="h6">{quotation.serviceName} - ₹{quotation.originalAmount.toFixed(2)}</Typography>
-      <Typography>Request reference: {quotation.serviceRequestId}</Typography>
+      <PartyIdentity role="Customer" name={quotation.customerDisplayName} id={quotation.customerProfileId} />
+      <Typography variant="h6">{quotation.serviceName}</Typography>
+      <Typography variant="caption" color="text.secondary">Request reference: {quotation.serviceRequestId}</Typography>
+      <QuotationAmount amount={quotation.originalAmount} />
+      <QuotationStatusChip status={quotation.status} />
+      <InspectionTerms required={quotation.requestType === 'NeedsInspection'}
+        isPaid={quotation.inspectionIsPaid} fee={quotation.inspectionFeeSnapshot} />
+      {quotation.requestType === 'NeedsInspection' && quotation.inspectionAssignmentStatus !== 'NotApplicable' &&
+        <Typography>Inspection assignment: {quotation.inspectionAssignmentStatus}</Typography>}
       <Typography>Request description: {quotation.requestDescription}</Typography>
       <Typography>Request created: {formatDate(quotation.requestCreatedAt)} · Expires: {formatDate(quotation.requestExpiresAt)}</Typography>
       <ProfessionalLocation location={quotation} />
-      <Typography>Status: {quotation.status}</Typography>
+      {quotation.addressLine && <Typography>Full service address: {quotation.addressLine}</Typography>}
+      {quotation.landmark && <Typography>Landmark: {quotation.landmark}</Typography>}
       <Typography>Description: {quotation.description || 'No additional description provided.'}</Typography>
       <Typography>Submitted: {formatDate(quotation.submittedAt)}</Typography>
-      <Typography>Expires: {formatDate(quotation.expiresAt)}</Typography>
+      <Typography>Quotation expires: {formatDate(quotation.expiresAt)}</Typography>
       <Button component={Link} to="/professional/quotations" sx={{ alignSelf: 'flex-start' }}>Back to quotations</Button>
     </Stack></CardContent></Card>}
   </Stack>;

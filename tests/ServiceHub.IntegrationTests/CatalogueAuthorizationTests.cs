@@ -183,6 +183,8 @@ public sealed class CatalogueAuthorizationTests : IClassFixture<CatalogueAuthori
         public Task<ProfessionalServiceInfo> AddAsync(string userId, ProfessionalServiceRequest request, CancellationToken ct) => throw new NotSupportedException();
         public Task<ProfessionalServiceInfo> UpdateAsync(string userId, Guid id, ProfessionalServiceUpdateRequest request, CancellationToken ct) =>
             throw new CatalogueException("The requested resource was not found.", 404);
+        public Task<ProfessionalServiceInfo> SetInspectionFeeAsync(string userId, Guid id, InspectionFeeRequest request, CancellationToken ct) =>
+            throw new CatalogueException("The requested resource was not found.", 404);
         public Task<ProfessionalServiceInfo> SetStatusAsync(string userId, Guid id, bool active, CancellationToken ct) => throw new NotSupportedException();
     }
 }

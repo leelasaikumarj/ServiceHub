@@ -27,6 +27,12 @@ export interface ProfessionalRequestInfo {
     submittedAt: string;
     expiresAt: string;
   } | null;
+  customerDisplayName: string;
+  customerProfileId: string;
+  inspectionAssignmentStatus: 'Available' | 'Assigned' | 'Completed' | 'NotApplicable';
+  addressLine: string | null;
+  landmark: string | null;
+  configuredInspectionFee: number | null;
 }
 
 export interface QuotationInfo {
@@ -52,6 +58,14 @@ export interface QuotationInfo {
   expiresAt: string;
   createdAt: string;
   updatedAt: string;
+  inspectionIsPaid: boolean | null;
+  inspectionFeeSnapshot: number | null;
+  requestType: 'KnownProblem' | 'NeedsInspection';
+  customerDisplayName: string;
+  customerProfileId: string;
+  inspectionAssignmentStatus: 'Assigned' | 'Completed' | 'Released' | 'NotApplicable';
+  addressLine: string | null;
+  landmark: string | null;
 }
 
 export interface ProfessionalQuotationSummary {
@@ -89,14 +103,27 @@ export async function getProfessionalRequest(id: string): Promise<ProfessionalRe
   return data;
 }
 
+export async function acceptInspectionAssignment(id: string): Promise<ProfessionalRequestInfo> {
+  const { data } = await apiClient.post<ProfessionalRequestInfo>(
+    `/api/v1/professional/requests/${id}/inspection-assignment`);
+  return data;
+}
+
+export async function completeInspection(id: string): Promise<ProfessionalRequestInfo> {
+  const { data } = await apiClient.post<ProfessionalRequestInfo>(
+    `/api/v1/professional/requests/${id}/inspection-assignment/complete`);
+  return data;
+}
+
 export async function submitQuotation(
   serviceRequestId: string,
   amount: number,
   description?: string,
+  inspectionIsPaid?: boolean,
 ): Promise<QuotationInfo> {
   const { data } = await apiClient.post<QuotationInfo>(
     '/api/v1/professional/quotations',
-    { serviceRequestId, amount, description: description?.trim() || null });
+    { serviceRequestId, amount, description: description?.trim() || null, inspectionIsPaid });
   return data;
 }
 

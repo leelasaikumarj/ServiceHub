@@ -41,6 +41,24 @@ public sealed class ProfessionalQuotationsController(IProfessionalQuotations ser
         return Ok(await service.GetAvailableAsync(userId, id, ct));
     }
 
+    [HttpPost("requests/{id:guid}/inspection-assignment")]
+    public async Task<ActionResult<ProfessionalRequestInfo>> AcceptInspection(
+        [FromRoute] Guid id,
+        CancellationToken ct)
+    {
+        if (UserId is not { Length: > 0 } userId) return Unauthorized();
+        return Ok(await service.AcceptInspectionAsync(userId, id, ct));
+    }
+
+    [HttpPost("requests/{id:guid}/inspection-assignment/complete")]
+    public async Task<ActionResult<ProfessionalRequestInfo>> CompleteInspection(
+        [FromRoute] Guid id,
+        CancellationToken ct)
+    {
+        if (UserId is not { Length: > 0 } userId) return Unauthorized();
+        return Ok(await service.CompleteInspectionAsync(userId, id, ct));
+    }
+
     [HttpPost("quotations")]
     public async Task<ActionResult<QuotationInfo>> Submit(
         [FromBody] SubmitQuotationRequest request,

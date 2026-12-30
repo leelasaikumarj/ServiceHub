@@ -72,6 +72,11 @@ Common layout components:
 - Logout action.
 - Responsive mobile navigation.
 
+The session survives a page refresh in the same browser tab. The JWT and its expiry are kept in
+`sessionStorage`, and the user and roles are reloaded from `GET /api/v1/auth/me` before any
+protected page renders. A rejected or expired token is cleared and leads to Login. If the server
+cannot be reached, the token is kept and the user can retry or log out. There is no refresh token.
+
 ## 3.3 Suggested visual direction
 
 The interface should feel:
@@ -297,12 +302,26 @@ This is a central ServiceHub experience.
 
 ## 4.7 Quotations Page
 
-**Implemented Phase 4 view:** Received Quotations groups the authenticated customer's quotations by
-request within each page and links to read-only details. A request can continue on another page.
-The dashboard shows request and quotation counts. Acceptance, rejection and negotiation remain
-unimplemented. Estimated duration is not stored. Professionals see general locality, city, state,
-PIN and a map of exact coordinates, not the saved address line, landmark or phone number. Customers
-are warned that exact coordinates can reveal a precise address and that locality is shared.
+**Implemented Phase 4/5 view:** Received Quotations groups the authenticated customer's quotations
+by request within each page and links to read-only quotation details. A request can continue on
+another page. The dashboard shows request and quotation counts. The customer page shows professional
+name and profile ID, amount, status badge, inspection requirement and fee as distinct from payment
+state, current service experience when available, and submission/expiry dates. It does not navigate
+back to the customer's own request location. Estimated service duration is not stored.
+
+Professionals see locality, city, state, PIN and coordinates, but not the saved address line,
+landmark or phone number during ordinary discovery and quotation. Exact coordinates may identify a
+residence; customers are warned that coordinates can reveal a precise address and locality is shared.
+Inspection-required requests are claimed by one eligible professional at a time. The assigned
+professional alone can view the full address and mark the inspection completed; other professionals
+see neither the assigned request nor its address. Professional request and quotation views identify
+the customer by display name and profile ID without exposing contact information.
+
+Professionals can configure a fee for each offered service and select a free inspection or an
+inspection fee when quoting an inspection-required request. Customer and professional quotation
+views show the saved fee choice when known. They do not present the fee as evidence of payment.
+Inspection completion is recorded separately from quotation submission. Customer accept, reject,
+Decide Later and payment workflows remain unimplemented.
 
 Display quotations received from different professionals.
 

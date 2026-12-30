@@ -18,6 +18,8 @@ export function ProfessionalServicesPage() {
   const [experience, setExperience] = useState('0');
   const [description, setDescription] = useState('');
   const [editing, setEditing] = useState<OfferedService | null>(null);
+  const [feeService, setFeeService] = useState<OfferedService | null>(null);
+  const [inspectionFee, setInspectionFee] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -57,6 +59,18 @@ export function ProfessionalServicesPage() {
     } catch (reason) { setError(apiError(reason)); } finally { setBusy(false); }
   }
 
+  async function saveFee(event: FormEvent) {
+    event.preventDefault();
+    if (!feeService || busy) return;
+    setError(''); setMessage(''); setBusy(true);
+    try {
+      await apiClient.put(`/api/v1/professional/services/${feeService.id}/inspection-fee`,
+        { inspectionFee: Number(inspectionFee) });
+      await loadOwned();
+      setFeeService(null); setInspectionFee(''); setMessage('Inspection fee saved.');
+    } catch (reason) { setError(apiError(reason)); } finally { setBusy(false); }
+  }
+
   async function selectService(id: string) {
     setError(''); setServiceId(''); setBusy(true);
     try {
@@ -92,11 +106,24 @@ export function ProfessionalServicesPage() {
         {editing && <Button onClick={() => { setEditing(null); setExperience('0'); setDescription(''); }}>Cancel</Button>}
       </Stack>
     </Stack>
+    {feeService && <Stack component="form" onSubmit={saveFee} spacing={2} sx={{ maxWidth: 520 }}>
+      <Typography variant="h6">Inspection fee: {feeService.serviceName}</Typography>
+      <TextField label="Inspection fee" required type="number" value={inspectionFee}
+        onChange={event => setInspectionFee(event.target.value)}
+        helperText="This fee applies to future paid inspection quotations."
+        slotProps={{ htmlInput: { min: 0, step: '0.01' } }} />
+      <Stack direction="row" spacing={1}>
+        <Button type="submit" variant="contained" disabled={busy}>Save fee</Button>
+        <Button onClick={() => { setFeeService(null); setInspectionFee(''); }} disabled={busy}>Cancel</Button>
+      </Stack>
+    </Stack>}
     {!owned && !error && <CircularProgress />}
     {owned?.items.length === 0 && <Typography>No services selected.</Typography>}
     {owned?.items.map(item => <Stack key={item.id} direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
       <Typography>{item.categoryName}: {item.serviceName} ({item.isActive ? 'active' : 'inactive'}{!item.catalogueAvailable && ', unavailable in catalogue'})</Typography>
+      <Typography>Inspection fee: {item.inspectionFee == null ? 'Not configured' : `₹${item.inspectionFee.toFixed(2)}`}</Typography>
       <Button onClick={() => { setEditing(item); setExperience(String(item.experienceYears)); setDescription(item.description ?? ''); }} disabled={busy}>Edit</Button>
+      <Button onClick={() => { setFeeService(item); setInspectionFee(item.inspectionFee == null ? '' : String(item.inspectionFee)); }} disabled={busy}>Set inspection fee</Button>
       <Button onClick={() => toggle(item)} disabled={busy || (!item.isActive && !item.catalogueAvailable)}>{item.isActive ? 'Deactivate' : 'Activate'}</Button>
     </Stack>)}
     {!!owned && owned.totalRecords > owned.pageSize && <Pagination count={Math.ceil(owned.totalRecords / owned.pageSize)} page={ownPage} onChange={(_, value) => setOwnPage(value)} />}

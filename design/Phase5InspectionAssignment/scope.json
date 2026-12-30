@@ -1,0 +1,42 @@
+{
+  "schema": "scope/1",
+  "run_id": "servicehub-phase5-inspection-assignment",
+  "module": "Phase5InspectionAssignment",
+  "approved_by_gate": "proposed",
+  "allowed_paths": [
+    "backend/ServiceHub.Domain/ServiceRequests/InspectionAssignment.cs",
+    "backend/ServiceHub.Domain/ServiceRequests/InspectionAssignmentStatus.cs",
+    "backend/ServiceHub.Domain/ServiceRequests/InspectionRecord.cs",
+    "backend/ServiceHub.Domain/ServiceRequests/ServiceRequest.cs",
+    "backend/ServiceHub.Infrastructure/Persistence/ServiceHubDbContext.cs",
+    "backend/ServiceHub.Infrastructure/Persistence/Migrations/",
+    "backend/ServiceHub.Application/Quotations/ProfessionalQuotationContracts.cs",
+    "backend/ServiceHub.Application/Quotations/CustomerQuotationContracts.cs",
+    "backend/ServiceHub.Infrastructure/Quotations/ProfessionalQuotationService.cs",
+    "backend/ServiceHub.Infrastructure/Quotations/CustomerQuotationService.cs",
+    "backend/ServiceHub.Infrastructure/ServiceRequests/ServiceRequestExpiryProcessor.cs",
+    "backend/ServiceHub.API/Controllers/ProfessionalQuotationsController.cs",
+    "frontend/servicehub-client/src/features/customer/CustomerQuotationsPage.tsx",
+    "frontend/servicehub-client/src/features/customer/customerQuotationApi.ts",
+    "frontend/servicehub-client/src/features/professional/ProfessionalRequestsPage.tsx",
+    "frontend/servicehub-client/src/features/professional/professionalQuotationApi.ts",
+    "tests/ServiceHub.IntegrationTests/ServiceRequestSqlServerTests.cs",
+    "docs/api/API_SPECIFICATION.md",
+    "docs/ui-ux/UI_UX_FLOW_SPECIFICATION.md",
+    "docs/development/PHASE_COMPLETION_TRACKER.md",
+    "design/Phase5InspectionAssignment/"
+  ],
+  "read_only_paths": [
+    "backend/ServiceHub.API/Program.cs",
+    "backend/ServiceHub.Domain/Quotations/Quotation.cs",
+    "backend/ServiceHub.API/appsettings.Development.json",
+    "User Secrets"
+  ],
+  "public_api_changes": [
+    "POST /api/v1/professional/requests/{id}/inspection-assignment",
+    "POST /api/v1/professional/requests/{id}/inspection-assignment/complete",
+    "GET /api/v1/professional/requests/{id} response adds customer identity, assignment status, and nullable authorized address fields",
+    "GET /api/v1/professional/quotations response adds customer identity, request type, and nullable authorized address fields",
+    "GET /api/v1/customer/quotations response adds professionalProfileId"
+  ]
+}

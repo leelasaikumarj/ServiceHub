@@ -1,0 +1,51 @@
+openapi: 3.1.0
+info:
+  title: ServiceHub Inspection Assignment API
+  version: 1.0.0
+paths:
+  /api/v1/professional/requests/{id}/inspection-assignment:
+    post:
+      operationId: acceptInspectionAssignment
+      summary: Atomically assign an inspection-required request to the authenticated professional
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The request is assigned to the caller
+        "404":
+          description: The request is not available or the caller is not eligible
+        "409":
+          description: Another professional already owns the active assignment
+  /api/v1/professional/requests/{id}/inspection-assignment/complete:
+    post:
+      operationId: completeInspectionAssignment
+      summary: Record inspection completion for the caller's active assignment
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Inspection completion was recorded
+        "404":
+          description: No active assignment belongs to the caller
+        "409":
+          description: Inspection completion has already been recorded
+components:
+  securitySchemes:
+    Bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

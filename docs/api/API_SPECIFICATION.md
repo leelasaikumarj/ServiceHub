@@ -681,6 +681,8 @@ Business rules:
 | GET | `/api/v1/professional/requests` | Professional | List eligible open requests matching the professional's active service associations. Supports paging and filters. |
 | GET | `/api/v1/professional/requests/{id}` | Professional | Retrieve an eligible request and any quotation already submitted by this professional. |
 | GET | `/api/v1/professional/requests/{id}/quotation-status` | Professional | Retrieve the professional's quotation status for an eligible request. |
+| POST | `/api/v1/professional/requests/{id}/inspection-assignment` | Professional | Atomically claim an available inspection-required request. |
+| POST | `/api/v1/professional/requests/{id}/inspection-assignment/complete` | Assigned professional | Record inspection completion for the caller's active assignment. |
 | POST | `/api/v1/professional/quotations` | Professional | Submit one original quotation for an eligible request. |
 | GET | `/api/v1/professional/quotations` | Professional | List quotations owned by the authenticated professional. |
 | GET | `/api/v1/professional/quotations/{id}` | Professional | Retrieve one owned quotation. |
@@ -688,16 +690,43 @@ Business rules:
 | GET | `/api/v1/customer/quotations` | Customer | Page through quotations for the authenticated customer's requests. |
 | GET | `/api/v1/customer/quotations/{id}` | Customer | Retrieve a quotation only when its request belongs to the authenticated customer. |
 | GET | `/api/v1/customer/quotations/summary` | Customer | Return the customer's request and received-quotation totals. |
+| PUT | `/api/v1/professional/services/{id}/inspection-fee` | Professional | Set a non-negative, two-decimal inspection fee on an owned service association. |
 
 Customer quotation lists are ordered by request and paged; a request's quotations may span pages.
+Customer quotation responses include the request's inspection preference and the professional's
+current experience for that service when the professional-service association exists.
 The quotation model does not currently store estimated duration. These endpoints are read-only and
 do not accept, reject, or modify quotations.
+New quotations expire seven days after submission, independently of request expiry; existing
+persisted quotation expiry timestamps are not changed. Professionals cannot submit new
+quotations after the request expiry timestamp.
+For a `NeedsInspection` request, quotation submission requires `inspectionIsPaid` as a boolean.
+A paid inspection requires a configured fee; free inspections snapshot zero. Direct requests cannot
+include a paid inspection. The chosen option and fee are recorded on the original quotation and
+returned as `inspectionIsPaid` and `inspectionFeeSnapshot`; older quotations retain null values.
+Changing a professional's service fee does not change existing quotations. No inspection payment,
+completion or decision workflow is implemented by these fields.
 
-Professional request and quotation responses include city, state, PIN, optional customer-entered
-general locality, and selected coordinates, but not address line, landmark or contact information.
+Except for an active assigned inspection professional, professional request and quotation
+responses include city, state, PIN, optional customer-entered general locality, and selected
+coordinates, but not address line, landmark or contact information.
 Customers retain access to their own complete location. The optional locality is supplied separately
 when creating a request; it is null for existing requests. Exact coordinates may identify a residence.
 Descriptions and locality are customer-provided text and should not contain private contact or address details.
+
+For `NeedsInspection` requests, eligible professionals see an available assignment until one
+professional claims it. The claim is serialized and guarded by a filtered unique index. Other
+professionals no longer see that request in discovery and cannot read its details. The assigned
+professional's list and dashboard count still include it (without the address). Only its assigned
+professional receives the full address and landmark; no customer phone or other contact fields are
+returned. The assigned professional records an `InspectionRecord` before submitting a repair
+quotation. A `Rejected` quotation releases the assignment for discovery; the customer rejection
+operation itself is not part of this change. `KnownProblem` direct requests retain multi-professional
+quotation submission without an assignment.
+
+The request detail and quotation responses include customer display name and customer profile ID.
+The customer quotation response includes the professional profile ID. These identifiers are
+not authorization credentials; ownership is always derived from the authenticated Identity user.
 
 The professional identity is derived from the authenticated `oid`/object-identifier claim. The API
 does not accept a ProfessionalProfileId for ownership. A professional cannot view their own

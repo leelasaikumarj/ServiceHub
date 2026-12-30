@@ -17,7 +17,7 @@ public sealed class ProfessionalServices(ServiceHubDbContext db) : IProfessional
             .OrderBy(x => x.Service.Name).ThenBy(x => x.Id)
             .Select(x => new ProfessionalServiceInfo(x.Id, x.ServiceId, x.Service.CategoryId, x.Service.Name,
                 x.Service.Category.Name, x.ExperienceYears, x.Description, x.IsActive,
-                x.Service.IsActive && x.Service.Category.IsActive, x.CreatedAt, x.UpdatedAt));
+                x.Service.IsActive && x.Service.Category.IsActive, x.CreatedAt, x.UpdatedAt, x.InspectionFee));
         return await Paging.ReadAsync(query, page, ct);
     }
 
@@ -68,6 +68,18 @@ public sealed class ProfessionalServices(ServiceHubDbContext db) : IProfessional
         return Result(association);
     }
 
+    public async Task<ProfessionalServiceInfo> SetInspectionFeeAsync(string userId, Guid id, InspectionFeeRequest request, CancellationToken ct)
+    {
+        var amount = request.InspectionFee!.Value;
+        if (decimal.Round(amount, 2) != amount)
+            throw new CatalogueException("The inspection fee may have at most two decimal places.", 400);
+        var association = await FindOwnedAsync(userId, id, ct);
+        association.InspectionFee = amount;
+        association.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return Result(association);
+    }
+
     private IQueryable<ProfessionalService> Owned(string userId) =>
         db.ProfessionalServices.Where(x => x.ProfessionalProfile.UserId == userId);
 
@@ -77,5 +89,5 @@ public sealed class ProfessionalServices(ServiceHubDbContext db) : IProfessional
 
     private static ProfessionalServiceInfo Result(ProfessionalService x) => new(x.Id, x.ServiceId, x.Service.CategoryId,
         x.Service.Name, x.Service.Category.Name, x.ExperienceYears, x.Description, x.IsActive,
-        x.Service.IsActive && x.Service.Category.IsActive, x.CreatedAt, x.UpdatedAt);
+        x.Service.IsActive && x.Service.Category.IsActive, x.CreatedAt, x.UpdatedAt, x.InspectionFee);
 }

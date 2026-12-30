@@ -194,6 +194,10 @@ namespace ServiceHub.Infrastructure.Persistence.Migrations
                     b.Property<int>("ExperienceYears")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("InspectionFee")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -216,6 +220,8 @@ namespace ServiceHub.Infrastructure.Persistence.Migrations
                     b.ToTable("ProfessionalServices", t =>
                         {
                             t.HasCheckConstraint("CK_ProfessionalServices_ExperienceYears", "[ExperienceYears] >= 0 AND [ExperienceYears] <= 100");
+
+                            t.HasCheckConstraint("CK_ProfessionalServices_InspectionFee", "[InspectionFee] IS NULL OR [InspectionFee] >= 0");
                         });
                 });
 
@@ -369,6 +375,13 @@ namespace ServiceHub.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<decimal?>("InspectionFeeSnapshot")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<bool?>("InspectionIsPaid")
+                        .HasColumnType("bit");
+
                     b.Property<decimal>("OriginalAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -407,10 +420,76 @@ namespace ServiceHub.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Quotations", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Quotations_InspectionFee", "([InspectionIsPaid] IS NULL AND [InspectionFeeSnapshot] IS NULL) OR ([InspectionIsPaid] IS NOT NULL AND [InspectionFeeSnapshot] IS NOT NULL AND (([InspectionIsPaid] = 0 AND [InspectionFeeSnapshot] = 0) OR ([InspectionIsPaid] = 1 AND [InspectionFeeSnapshot] >= 0)))");
+
                             t.HasCheckConstraint("CK_Quotations_OriginalAmount", "[OriginalAmount] > 0");
 
                             t.HasCheckConstraint("CK_Quotations_Status", "[Status] IN ('Submitted','Expired','Cancelled','Rejected')");
                         });
+                });
+
+            modelBuilder.Entity("ServiceHub.Domain.ServiceRequests.InspectionAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("AssignedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("ProfessionalProfileId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("ReleasedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("ServiceRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ServiceRequestId")
+                        .IsUnique()
+                        .HasFilter("[Status] = 'Assigned'");
+
+                    b.HasIndex("ProfessionalProfileId", "Status");
+
+                    b.ToTable("InspectionAssignments", t =>
+                        {
+                            t.HasCheckConstraint("CK_InspectionAssignments_Status", "[Status] IN ('Assigned','Released')");
+                        });
+                });
+
+            modelBuilder.Entity("ServiceHub.Domain.ServiceRequests.InspectionRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CompletedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CompletedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<Guid>("InspectionAssignmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompletedByUserId");
+
+                    b.HasIndex("InspectionAssignmentId")
+                        .IsUnique();
+
+                    b.ToTable("InspectionRecords");
                 });
 
             modelBuilder.Entity("ServiceHub.Domain.ServiceRequests.ServiceRequest", b =>
@@ -715,6 +794,42 @@ namespace ServiceHub.Infrastructure.Persistence.Migrations
                     b.Navigation("ServiceRequest");
                 });
 
+            modelBuilder.Entity("ServiceHub.Domain.ServiceRequests.InspectionAssignment", b =>
+                {
+                    b.HasOne("ServiceHub.Domain.Profiles.ProfessionalProfile", "ProfessionalProfile")
+                        .WithMany()
+                        .HasForeignKey("ProfessionalProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ServiceHub.Domain.ServiceRequests.ServiceRequest", "ServiceRequest")
+                        .WithMany("InspectionAssignments")
+                        .HasForeignKey("ServiceRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ProfessionalProfile");
+
+                    b.Navigation("ServiceRequest");
+                });
+
+            modelBuilder.Entity("ServiceHub.Domain.ServiceRequests.InspectionRecord", b =>
+                {
+                    b.HasOne("ServiceHub.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CompletedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ServiceHub.Domain.ServiceRequests.InspectionAssignment", "InspectionAssignment")
+                        .WithOne("InspectionRecord")
+                        .HasForeignKey("ServiceHub.Domain.ServiceRequests.InspectionRecord", "InspectionAssignmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("InspectionAssignment");
+                });
+
             modelBuilder.Entity("ServiceHub.Domain.ServiceRequests.ServiceRequest", b =>
                 {
                     b.HasOne("ServiceHub.Domain.Profiles.CustomerProfile", "CustomerProfile")
@@ -734,8 +849,15 @@ namespace ServiceHub.Infrastructure.Persistence.Migrations
                     b.Navigation("Service");
                 });
 
+            modelBuilder.Entity("ServiceHub.Domain.ServiceRequests.InspectionAssignment", b =>
+                {
+                    b.Navigation("InspectionRecord");
+                });
+
             modelBuilder.Entity("ServiceHub.Domain.ServiceRequests.ServiceRequest", b =>
                 {
+                    b.Navigation("InspectionAssignments");
+
                     b.Navigation("Quotations");
                 });
 #pragma warning restore 612, 618

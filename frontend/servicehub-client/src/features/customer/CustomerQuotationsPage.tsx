@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Alert, Button, Card, CardContent, CircularProgress, Pagination, Stack, Typography } from '@mui/material';
 import type { Page } from '../catalogue/catalogueApi';
 import { apiError } from '../auth/authUtils';
+import { InspectionTerms, PartyIdentity, QuotationAmount, QuotationStatusChip } from '../../components/QuotationDisplay';
 import { getReceivedQuotation, listReceivedQuotations } from './customerQuotationApi';
 import type { CustomerQuotation } from './customerQuotationApi';
 
@@ -37,14 +38,21 @@ export function CustomerQuotationsPage() {
     {[...groups.entries()].map(([id, quotations]) => <Card key={id}><CardContent><Stack spacing={2}>
       <Typography variant="h6">{quotations[0].serviceName}</Typography>
       <Typography>{quotations[0].requestDescription}</Typography>
-      <Typography>Request reference: {id}</Typography>
-      {quotations.map(quotation => <Stack key={quotation.id} spacing={0.5}>
-        <Typography variant="subtitle1">{quotation.professionalName} · ₹{quotation.originalAmount.toFixed(2)} · {quotation.status}</Typography>
-        <Typography>{quotation.description || 'No quotation description provided.'}</Typography>
-        <Typography>Estimated duration: Not provided</Typography>
-        <Typography>Submitted: {formatDate(quotation.submittedAt)} · Expires: {formatDate(quotation.expiresAt)}</Typography>
-        <Button component={Link} to={`/customer/quotations/${quotation.id}`} sx={{ alignSelf: 'flex-start' }}>View quotation</Button>
-      </Stack>)}
+      <Typography variant="caption" color="text.secondary">Customer request reference: {id}</Typography>
+      {quotations.map(quotation => <Card key={quotation.id} variant="outlined"><CardContent><Stack spacing={1}>
+        <PartyIdentity role="Professional" name={quotation.professionalName} id={quotation.professionalProfileId} />
+        <QuotationAmount amount={quotation.originalAmount} />
+        <QuotationStatusChip status={quotation.status} />
+        <InspectionTerms required={quotation.requiresInspection}
+          isPaid={quotation.inspectionIsPaid} fee={quotation.inspectionFeeSnapshot} />
+        {typeof quotation.professionalExperienceYears === 'number' &&
+          <Typography>Professional experience for this service: {quotation.professionalExperienceYears} years</Typography>}
+        <Typography>Quotation details: {quotation.description || 'No details provided.'}</Typography>
+        <Typography variant="body2" color="text.secondary">
+          Submitted: {formatDate(quotation.submittedAt)} · Quotation expires: {formatDate(quotation.expiresAt)}
+        </Typography>
+        <Button component={Link} to={`/customer/quotations/${quotation.id}`} sx={{ alignSelf: 'flex-start' }}>View quotation details</Button>
+      </Stack></CardContent></Card>)}
     </Stack></CardContent></Card>)}
     {current && current.totalRecords > current.pageSize && <>
       <Typography variant="body2">A request with many quotations may continue on another page.</Typography>
@@ -68,16 +76,19 @@ export function CustomerQuotationDetailsPage() {
     {error && <Alert severity="error">{error}</Alert>}
     {!quotation && !error && <CircularProgress />}
     {quotation && <Card><CardContent><Stack spacing={1}>
+      <PartyIdentity role="Professional" name={quotation.professionalName} id={quotation.professionalProfileId} />
       <Typography variant="h6">{quotation.serviceName}</Typography>
-      <Typography>Request reference: {quotation.serviceRequestId}</Typography>
+      <Typography variant="caption" color="text.secondary">Customer request reference: {quotation.serviceRequestId}</Typography>
       <Typography>Request: {quotation.requestDescription}</Typography>
-      <Typography>Professional: {quotation.professionalName}</Typography>
-      <Typography>Amount: ₹{quotation.originalAmount.toFixed(2)}</Typography>
+      <QuotationAmount amount={quotation.originalAmount} />
+      <QuotationStatusChip status={quotation.status} />
+      <InspectionTerms required={quotation.requiresInspection}
+        isPaid={quotation.inspectionIsPaid} fee={quotation.inspectionFeeSnapshot} />
+      {typeof quotation.professionalExperienceYears === 'number' &&
+        <Typography>Professional experience for this service: {quotation.professionalExperienceYears} years</Typography>}
       <Typography>Description: {quotation.description || 'No quotation description provided.'}</Typography>
-      <Typography>Estimated duration: Not provided</Typography>
-      <Typography>Status: {quotation.status}</Typography>
       <Typography>Submitted: {formatDate(quotation.submittedAt)}</Typography>
-      <Typography>Expires: {formatDate(quotation.expiresAt)}</Typography>
+      <Typography>Quotation expires: {formatDate(quotation.expiresAt)}</Typography>
       <Button component={Link} to="/customer/quotations" sx={{ alignSelf: 'flex-start' }}>Back to received quotations</Button>
     </Stack></CardContent></Card>}
   </Stack>;

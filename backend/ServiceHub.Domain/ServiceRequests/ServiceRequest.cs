@@ -78,6 +78,7 @@ public sealed class ServiceRequest
     /// <summary>Gets the SQL Server concurrency token used to protect lifecycle transitions.</summary>
     public byte[] RowVersion { get; private set; } = [];
     public ICollection<Quotation> Quotations { get; private set; } = new List<Quotation>();
+    public ICollection<InspectionAssignment> InspectionAssignments { get; private set; } = new List<InspectionAssignment>();
 
     /// <summary>Creates an open request with a seven-day expiry and an immutable location snapshot.</summary>
     /// <param name="id">The generated request identifier.</param>

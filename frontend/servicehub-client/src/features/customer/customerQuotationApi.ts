@@ -6,12 +6,17 @@ export interface CustomerQuotation {
   serviceRequestId: string;
   serviceName: string;
   requestDescription: string;
+  requiresInspection: boolean;
   professionalName: string;
+  professionalProfileId: string;
+  professionalExperienceYears: number | null;
   originalAmount: number;
   description: string | null;
   status: string;
   submittedAt: string;
   expiresAt: string;
+  inspectionIsPaid: boolean | null;
+  inspectionFeeSnapshot: number | null;
 }
 
 export interface CustomerDashboard {

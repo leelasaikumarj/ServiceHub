@@ -47,6 +47,13 @@ public sealed class ProfessionalServicesController(IProfessionalServices service
         return Ok(await services.SetStatusAsync(userId, id, request.IsActive!.Value, ct));
     }
 
+    [HttpPut("{id:guid}/inspection-fee")]
+    public async Task<ActionResult<ProfessionalServiceInfo>> SetInspectionFee(Guid id, InspectionFeeRequest request, CancellationToken ct)
+    {
+        if (UserId is not { Length: > 0 } userId) return Unauthorized();
+        return Ok(await services.SetInspectionFeeAsync(userId, id, request, ct));
+    }
+
     private string? UserId => User.FindFirst("http://schemas.microsoft.com/identity/claims/objectidentifier")?.Value
         ?? User.FindFirst("oid")?.Value;
 }
