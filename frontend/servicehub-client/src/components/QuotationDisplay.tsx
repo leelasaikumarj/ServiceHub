@@ -1,4 +1,54 @@
-import { Box, Chip, Stack, Typography } from '@mui/material';
+import { Alert, Box, Chip, Stack, Typography } from '@mui/material';
+
+export interface InspectionPaymentInfo {
+  amount: number;
+  reason: 'DecideLater' | 'Rejected';
+  status: 'Due' | 'AwaitingConfirmation' | 'Paid';
+  customerMarkedPaidAt: string | null;
+  confirmedAt: string | null;
+}
+
+export interface QuotationSettlementInfo {
+  decidedAt: string | null;
+  agreedAmount: number | null;
+  inspectionCreditAmount: number | null;
+  payableAmount: number | null;
+  inspectionPayment: InspectionPaymentInfo | null;
+}
+
+const paymentStatusText: Record<InspectionPaymentInfo['status'], string> = {
+  Due: 'Not yet paid',
+  AwaitingConfirmation: 'Reported paid, awaiting professional confirmation',
+  Paid: 'Paid, receipt confirmed by the professional',
+};
+
+export function SettlementSummary({ settlement }: { settlement: QuotationSettlementInfo }) {
+  const payment = settlement.inspectionPayment;
+  return <>
+    {settlement.agreedAmount != null && <Alert severity="success">
+      <Typography>
+        Accepted on {settlement.decidedAt ? new Date(settlement.decidedAt).toLocaleString() : 'Date unavailable'}
+      </Typography>
+      <Typography>Agreed amount: ₹{settlement.agreedAmount.toFixed(2)}</Typography>
+      <Typography>Inspection fee credit: ₹{(settlement.inspectionCreditAmount ?? 0).toFixed(2)}</Typography>
+      <Typography sx={{ fontWeight: 700 }}>Amount payable for the work: ₹{settlement.payableAmount?.toFixed(2)}</Typography>
+    </Alert>}
+    {payment && <Alert severity={payment.status === 'Paid' ? 'success' : 'warning'}>
+      <Typography sx={{ fontWeight: 700 }}>Inspection fee payment: ₹{payment.amount.toFixed(2)}</Typography>
+      <Typography>Status: {paymentStatusText[payment.status]}</Typography>
+      {payment.customerMarkedPaidAt &&
+        <Typography variant="body2">Customer reported payment: {new Date(payment.customerMarkedPaidAt).toLocaleString()}</Typography>}
+      {payment.confirmedAt &&
+        <Typography variant="body2">Professional confirmed receipt: {new Date(payment.confirmedAt).toLocaleString()}</Typography>}
+      <Typography variant="body2">
+        {payment.reason === 'DecideLater'
+          ? 'Recorded when the customer chose Decide Later.'
+          : 'Recorded when the customer rejected the quotation.'}
+        {' '}Paid directly between customer and professional, outside this application.
+      </Typography>
+    </Alert>}
+  </>;
+}
 
 export function PartyIdentity({ role, name, id }: { role: 'Customer' | 'Professional'; name: string; id: string }) {
   return <Box>

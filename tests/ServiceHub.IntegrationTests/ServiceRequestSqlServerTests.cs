@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -24,7 +26,7 @@ using ServiceHub.Domain.Quotations;
 
 namespace ServiceHub.IntegrationTests;
 
-public sealed class ServiceRequestSqlServerTests : IClassFixture<ServiceRequestSqlServerTests.TestApplication>, IDisposable
+public sealed partial class ServiceRequestSqlServerTests : IClassFixture<ServiceRequestSqlServerTests.TestApplication>, IDisposable
 {
     private readonly TestApplication application;
     private readonly HttpClient client;
@@ -931,6 +933,23 @@ public sealed class ServiceRequestSqlServerTests : IClassFixture<ServiceRequestS
             builder.UseSetting("Jwt:Audience", "service-request-test-audience");
             builder.UseSetting("Jwt:ExpiryMinutes", "15");
             builder.UseSetting("ConnectionStrings:ServiceHub", connectionString);
+            builder.ConfigureServices(services => services.AddTransient<IStartupFilter, ClientAddressPerUser>());
+        }
+
+        // TestServer has no client address, so without this every test shares one rate-limit window.
+        private sealed class ClientAddressPerUser : IStartupFilter
+        {
+            public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+            {
+                app.Use((context, proceed) =>
+                {
+                    var authorization = context.Request.Headers.Authorization.ToString();
+                    context.Connection.RemoteIpAddress =
+                        new IPAddress(SHA256.HashData(Encoding.UTF8.GetBytes(authorization)).AsSpan(0, 16));
+                    return proceed(context);
+                });
+                next(app);
+            };
         }
 
         public CreateServiceRequestRequest ValidRequest(
@@ -1216,6 +1235,10 @@ public sealed class ServiceRequestSqlServerTests : IClassFixture<ServiceRequestS
                 .ExecuteDeleteAsync();
             await db.InspectionAssignments.Where(assignment => assignmentIds.Contains(assignment.Id))
                 .ExecuteDeleteAsync();
+            await db.InspectionPayments.Where(payment => db.Quotations.Any(quotation =>
+                    quotation.Id == payment.QuotationId
+                    && quotation.ProfessionalProfileId == professional.ProfileId))
+                .ExecuteDeleteAsync();
             await db.Quotations.Where(quotation => quotation.ProfessionalProfileId == professional.ProfileId)
                 .ExecuteDeleteAsync();
             await db.ProfessionalServices.Where(association => association.ProfessionalProfileId == professional.ProfileId)
@@ -1240,6 +1263,9 @@ public sealed class ServiceRequestSqlServerTests : IClassFixture<ServiceRequestS
             await db.InspectionRecords.Where(record => assignmentIds.Contains(record.InspectionAssignmentId))
                 .ExecuteDeleteAsync();
             await db.InspectionAssignments.Where(assignment => assignmentIds.Contains(assignment.Id))
+                .ExecuteDeleteAsync();
+            await db.InspectionPayments.Where(payment => db.Quotations.Any(quotation =>
+                    quotation.Id == payment.QuotationId && requestIds.Contains(quotation.ServiceRequestId)))
                 .ExecuteDeleteAsync();
             await db.Quotations.Where(quotation => requestIds.Contains(quotation.ServiceRequestId))
                 .ExecuteDeleteAsync();

@@ -690,13 +690,18 @@ Business rules:
 | GET | `/api/v1/customer/quotations` | Customer | Page through quotations for the authenticated customer's requests. |
 | GET | `/api/v1/customer/quotations/{id}` | Customer | Retrieve a quotation only when its request belongs to the authenticated customer. |
 | GET | `/api/v1/customer/quotations/summary` | Customer | Return the customer's request and received-quotation totals. |
+| POST | `/api/v1/customer/quotations/{id}/accept` | Customer | Record acceptance of one eligible quotation for an owned request. |
+| POST | `/api/v1/customer/quotations/{id}/reject` | Customer | Reject an eligible quotation; an inspected request is released for other professionals. |
+| POST | `/api/v1/customer/quotations/{id}/decide-later` | Customer | Record a deferred decision and the inspection fee due. |
+| POST | `/api/v1/customer/quotations/{id}/inspection-payment/mark-paid` | Customer | Record the customer's report that they paid the professional directly. |
+| POST | `/api/v1/professional/quotations/{id}/inspection-payment/confirm` | Professional | Confirm receipt of a directly paid inspection fee for an owned quotation. |
 | PUT | `/api/v1/professional/services/{id}/inspection-fee` | Professional | Set a non-negative, two-decimal inspection fee on an owned service association. |
 
 Customer quotation lists are ordered by request and paged; a request's quotations may span pages.
 Customer quotation responses include the request's inspection preference and the professional's
 current experience for that service when the professional-service association exists.
-The quotation model does not currently store estimated duration. These endpoints are read-only and
-do not accept, reject, or modify quotations.
+The quotation model does not currently store estimated duration. GET operations are read-only and
+do not modify quotations; customer decision and inspection-payment operations are described below.
 New quotations expire seven days after submission, independently of request expiry; existing
 persisted quotation expiry timestamps are not changed. Professionals cannot submit new
 quotations after the request expiry timestamp.
@@ -704,8 +709,22 @@ For a `NeedsInspection` request, quotation submission requires `inspectionIsPaid
 A paid inspection requires a configured fee; free inspections snapshot zero. Direct requests cannot
 include a paid inspection. The chosen option and fee are recorded on the original quotation and
 returned as `inspectionIsPaid` and `inspectionFeeSnapshot`; older quotations retain null values.
-Changing a professional's service fee does not change existing quotations. No inspection payment,
-completion or decision workflow is implemented by these fields.
+Changing a professional's service fee does not change existing quotations.
+
+Customer decision endpoints require the authenticated customer to own the request. Acceptance
+requires an open request and a submitted, unexpired quotation; SQL Server locking and a filtered
+unique index permit at most one accepted quotation per request. Acceptance records the agreed
+original amount and any eligible inspection credit; it does not create a BookingConnection.
+Rejection records the decision and, for an inspected quotation with a positive fee, releases the
+assignment and records the fee as due. Decide Later is available for a completed inspection with
+a positive fee and leaves the quotation submitted while recording the fee as due.
+
+Inspection fees are paid directly to the professional, outside ServiceHub. The customer mark-paid
+operation records `AwaitingConfirmation`, not `Paid`; only the professional who owns the quotation
+can confirm receipt. Acceptance remains blocked until that confirmation after Decide Later. A
+confirmed fee earns a 50% credit when the customer accepts before quotation expiry and within seven
+days of confirmation; the credit is capped at the original quotation amount. No payment is collected
+or transferred by the application.
 
 Except for an active assigned inspection professional, professional request and quotation
 responses include city, state, PIN, optional customer-entered general locality, and selected

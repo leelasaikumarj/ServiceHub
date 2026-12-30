@@ -91,8 +91,28 @@
   and database: refresh, direct protected routes, role redirects, logout, rejected and expired
   tokens, and an unreachable server. Backend tests passed 56/56; frontend lint and build passed.
 - No User Secrets values were accessed.
-- Customer acceptance, rejection, Decide Later, negotiation, booking, appointment scheduling and
-  payment workflows remain out of scope or unimplemented. The integration test simulates a
-  persisted rejected quotation state to verify assignment release; it does not verify a customer
-  rejection API or UI. Assignment expiry/cancellation when a professional never completes an
-  inspection remains a business-rule question.
+- Increment A adds customer quotation accept/reject/Decide Later operations, explicit customer
+  payment acknowledgement and professional receipt confirmation. Acceptance records the agreed
+  amount and eligible inspection credit but does not create a booking. The inspection payment is
+  manual and paid directly between customer and professional; customer acknowledgement alone does
+  not mark it Paid.
+- SQL Server integration tests verify ownership, concurrent single acceptance, expiry, decision
+  immutability, inspection-fee acknowledgement/confirmation, credit limits and assignment release.
+  The isolated SQL Server suite passed 64/64 tests in five consecutive Release runs. Release build
+  succeeded with 0 warnings and 0 errors. Frontend lint and production build passed; Vite reports
+  the existing main-bundle-size advisory.
+- Migration `20261230094842_Phase5QuotationDecisions` was applied to the development database
+  with explicit approval on 2026-12-30. It adds quotation decision fields and an
+  `InspectionPayments` table, updates the quotation status constraint, and adds a filtered unique
+  index for accepted quotations. Existing counts remained unchanged: 7 quotations, 6 requests,
+  1 inspection assignment and 1 inspection record.
+- The subsequent professional summary failure was caused by the missing `InspectionPayments`
+  table, not by the previously applied inspection-fee migration. Before applying the decision
+  migration, the summary's payment-count SQL reproduced SQL Server error 208; afterwards it
+  succeeded. Release build passed with 0 warnings/errors, and 2 focused authenticated integration
+  tests passed for empty summaries, quotations without payments, owner-scoped pending-payment
+  counts and confirmation transitions. The developer confirmed that refreshing the professional
+  dashboard returned HTTP 200 from the summary endpoint; no Debug API restart was required.
+- Negotiation, BookingConnection creation, appointment scheduling and commission settlement remain
+  unimplemented in this increment. Assignment expiry/cancellation when a professional never
+  completes an inspection remains a business-rule question.

@@ -7,7 +7,7 @@ using ServiceHub.Application.Quotations;
 
 namespace ServiceHub.API.Controllers;
 
-/// <summary>Exposes read-only quotations belonging to the authenticated customer's requests.</summary>
+/// <summary>Exposes quotations and decisions for the authenticated customer's requests.</summary>
 [ApiController]
 [Route("api/v1/customer/quotations")]
 [Authorize(Policy = AccountRoles.Customer)]
@@ -58,6 +58,50 @@ public sealed class CustomerQuotationsController(ICustomerQuotations quotations)
     {
         if (UserId is not { Length: > 0 } userId) return Unauthorized();
         return Ok(await quotations.GetDashboardAsync(userId, ct));
+    }
+
+    /// <summary>Accepts a quotation owned by the customer.</summary>
+    /// <param name="id">The quotation identifier.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>The updated quotation.</returns>
+    [HttpPost("{id:guid}/accept")]
+    public async Task<ActionResult<CustomerQuotationInfo>> Accept(Guid id, CancellationToken ct)
+    {
+        if (UserId is not { Length: > 0 } userId) return Unauthorized();
+        return Ok(await quotations.AcceptAsync(userId, id, ct));
+    }
+
+    /// <summary>Rejects a quotation owned by the customer.</summary>
+    /// <param name="id">The quotation identifier.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>The updated quotation.</returns>
+    [HttpPost("{id:guid}/reject")]
+    public async Task<ActionResult<CustomerQuotationInfo>> Reject(Guid id, CancellationToken ct)
+    {
+        if (UserId is not { Length: > 0 } userId) return Unauthorized();
+        return Ok(await quotations.RejectAsync(userId, id, ct));
+    }
+
+    /// <summary>Defers the decision and records the inspection fee as due.</summary>
+    /// <param name="id">The quotation identifier.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>The updated quotation.</returns>
+    [HttpPost("{id:guid}/decide-later")]
+    public async Task<ActionResult<CustomerQuotationInfo>> DecideLater(Guid id, CancellationToken ct)
+    {
+        if (UserId is not { Length: > 0 } userId) return Unauthorized();
+        return Ok(await quotations.DecideLaterAsync(userId, id, ct));
+    }
+
+    /// <summary>Records that the customer reports paying the inspection fee.</summary>
+    /// <param name="id">The quotation identifier.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>The updated quotation.</returns>
+    [HttpPost("{id:guid}/inspection-payment/mark-paid")]
+    public async Task<ActionResult<CustomerQuotationInfo>> MarkInspectionPaid(Guid id, CancellationToken ct)
+    {
+        if (UserId is not { Length: > 0 } userId) return Unauthorized();
+        return Ok(await quotations.MarkInspectionPaidAsync(userId, id, ct));
     }
 
     private string? UserId =>

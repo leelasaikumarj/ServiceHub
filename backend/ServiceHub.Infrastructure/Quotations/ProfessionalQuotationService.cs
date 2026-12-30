@@ -62,11 +62,11 @@ public sealed class ProfessionalQuotationService(ServiceHubDbContext db, TimePro
                 .Include(request => request.CustomerProfile)
                 .ToListAsync(ct);
         var requestIds = items.Select(request => request.Id).ToArray();
+        // One original quotation per professional and request, whatever its current status.
         var submittedQuotes = await db.Quotations.AsNoTracking()
             .Where(quotation =>
                 requestIds.Contains(quotation.ServiceRequestId)
-                && quotation.ProfessionalProfileId == profile.Id
-                && quotation.Status == QuotationStatus.Submitted)
+                && quotation.ProfessionalProfileId == profile.Id)
             .ToDictionaryAsync(
                 quotation => quotation.ServiceRequestId,
                 quotation => new QuotationSummaryInfo(
@@ -128,8 +128,7 @@ public sealed class ProfessionalQuotationService(ServiceHubDbContext db, TimePro
         }
         var quote = await db.Quotations.AsNoTracking()
             .Where(item => item.ServiceRequestId == requestId
-                && item.ProfessionalProfileId == profile.Id
-                && item.Status == QuotationStatus.Submitted)
+                && item.ProfessionalProfileId == profile.Id)
             .Select(item => new QuotationSummaryInfo(
                 item.Id, item.Status.ToString(), item.OriginalAmount,
                 item.SubmittedAt, item.ExpiresAt))
@@ -305,8 +304,7 @@ public sealed class ProfessionalQuotationService(ServiceHubDbContext db, TimePro
             throw new QuotationException("A direct service request cannot include a paid inspection.", 400);
         }
 
-        if (serviceRequest.Quotations.Any(item =>
-            item.ProfessionalProfileId == profile.Id && item.Status == QuotationStatus.Submitted))
+        if (serviceRequest.Quotations.Any(item => item.ProfessionalProfileId == profile.Id))
             throw QuotationExceptions.Duplicate();
 
         var expiry = now.AddDays(7);
@@ -350,13 +348,15 @@ public sealed class ProfessionalQuotationService(ServiceHubDbContext db, TimePro
         var query = db.Quotations.AsNoTracking()
             .TagWith("ProfessionalQuotation.ListOwned")
             .Where(item => item.ProfessionalProfileId == profile.Id)
-            .OrderByDescending(item => item.SubmittedAt)
+            .OrderByDescending(item => item.InspectionPayment!.Status == InspectionPaymentStatus.AwaitingConfirmation)
+            .ThenByDescending(item => item.SubmittedAt)
             .ThenByDescending(item => item.Id);
         var total = await query.CountAsync(ct);
         var offset = ((long)page.PageNumber - 1) * page.PageSize;
         var rows = offset >= total
             ? []
             : await query.Skip((int)offset).Take(page.PageSize)
+                .Include(item => item.InspectionPayment)
                 .Include(item => item.ServiceRequest).ThenInclude(item => item.Service).ThenInclude(item => item.Category)
                 .Include(item => item.ServiceRequest).ThenInclude(item => item.CustomerProfile)
                 .ToListAsync(ct);
@@ -381,6 +381,7 @@ public sealed class ProfessionalQuotationService(ServiceHubDbContext db, TimePro
             .SingleOrDefaultAsync(item => item.UserId == userId, ct)
             ?? throw QuotationExceptions.MissingProfessional();
         var quotation = await db.Quotations.AsNoTracking()
+            .Include(item => item.InspectionPayment)
             .Include(item => item.ServiceRequest).ThenInclude(item => item.Service).ThenInclude(item => item.Category)
             .Include(item => item.ServiceRequest).ThenInclude(item => item.CustomerProfile)
             .Where(item => item.Id == quotationId && item.ProfessionalProfileId == profile.Id)
@@ -409,7 +410,37 @@ public sealed class ProfessionalQuotationService(ServiceHubDbContext db, TimePro
             .CountAsync(ct);
         var active = await quotations.CountAsync(item => item.Status == QuotationStatus.Submitted, ct);
         var expired = await quotations.CountAsync(item => item.Status == QuotationStatus.Expired, ct);
-        return new ProfessionalQuotationSummary(available, quoted, active, expired);
+        var awaitingConfirmation = await quotations.CountAsync(
+            item => item.InspectionPayment!.Status == InspectionPaymentStatus.AwaitingConfirmation, ct);
+        return new ProfessionalQuotationSummary(available, quoted, active, expired, awaitingConfirmation);
+    }
+
+    public async Task<QuotationInfo> ConfirmInspectionPaymentAsync(
+        string userId,
+        Guid quotationId,
+        CancellationToken ct)
+    {
+        var profile = await db.ProfessionalProfiles.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.UserId == userId, ct)
+            ?? throw QuotationExceptions.MissingProfessional();
+        var quotation = await db.Quotations
+            .Include(item => item.InspectionPayment)
+            .SingleOrDefaultAsync(item => item.Id == quotationId && item.ProfessionalProfileId == profile.Id, ct)
+            ?? throw QuotationExceptions.NotOwned();
+        if (quotation.InspectionPayment?.TryConfirmReceipt(userId, timeProvider.GetUtcNow()) != true)
+            throw QuotationExceptions.NoPaymentToConfirm();
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw QuotationExceptions.NoPaymentToConfirm();
+        }
+
+        db.ChangeTracker.Clear();
+        return await GetMyAsync(userId, quotationId, ct);
     }
 
     private IQueryable<DomainRequest> BaseEligibleRequests(
@@ -593,7 +624,10 @@ public sealed class ProfessionalQuotationService(ServiceHubDbContext db, TimePro
             quotation.ServiceRequest.CustomerProfileId,
             inspection?.AssignmentStatus ?? "NotApplicable",
             inspection?.AddressLine,
-            inspection?.Landmark);
+            inspection?.Landmark,
+            QuotationSettlement.Map(
+                quotation.Status, quotation.DecidedAt, quotation.AgreedAmount,
+                quotation.InspectionCreditAmount, quotation.InspectionPayment));
 
     private sealed record QuotationInspectionInfo(
         string AssignmentStatus,
@@ -621,4 +655,6 @@ internal static class QuotationExceptions
         new("Record the inspection as completed before submitting a repair quotation.", 409);
     public static QuotationException InspectionAlreadyCompleted() =>
         new("The inspection has already been recorded as complete.", 409);
+    public static QuotationException NoPaymentToConfirm() =>
+        new("There is no reported inspection payment awaiting your confirmation.", 409);
 }

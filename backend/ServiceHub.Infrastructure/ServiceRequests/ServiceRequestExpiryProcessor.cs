@@ -17,8 +17,8 @@ public sealed class ServiceRequestExpiryProcessor(ServiceHubDbContext db) : ISer
                 request.Status == ServiceRequestStatus.Open
                 && request.ExpiresAt <= now
                 && !request.Quotations.Any(quotation =>
-                    quotation.Status == QuotationStatus.Submitted
-                    && quotation.ExpiresAt > now))
+                    quotation.Status == QuotationStatus.Accepted
+                    || (quotation.Status == QuotationStatus.Submitted && quotation.ExpiresAt > now)))
             .ExecuteUpdateAsync(updates => updates
                 .SetProperty(request => request.Status, ServiceRequestStatus.Closed)
                 .SetProperty(request => request.ClosedAt, now)

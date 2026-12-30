@@ -87,6 +87,15 @@ public sealed class ProfessionalQuotationsController(IProfessionalQuotations ser
         return Ok(await service.GetMyAsync(userId, id, ct));
     }
 
+    [HttpPost("quotations/{id:guid}/inspection-payment/confirm")]
+    public async Task<ActionResult<QuotationInfo>> ConfirmInspectionPayment(
+        [FromRoute] Guid id,
+        CancellationToken ct)
+    {
+        if (UserId is not { Length: > 0 } userId) return Unauthorized();
+        return Ok(await service.ConfirmInspectionPaymentAsync(userId, id, ct));
+    }
+
     [HttpGet("quotations/summary")]
     public async Task<ActionResult<ProfessionalQuotationSummary>> GetSummary(
         CancellationToken ct)

@@ -359,14 +359,90 @@ namespace ServiceHub.Infrastructure.Persistence.Migrations
                     b.ToTable("ProfessionalProfiles");
                 });
 
+            modelBuilder.Entity("ServiceHub.Domain.Quotations.InspectionPayment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTimeOffset?>("ConfirmedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ConfirmedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("CustomerMarkedPaidAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CustomerUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<Guid>("QuotationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConfirmedByUserId");
+
+                    b.HasIndex("CustomerUserId");
+
+                    b.HasIndex("QuotationId")
+                        .IsUnique();
+
+                    b.ToTable("InspectionPayments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_InspectionPayments_Amount", "[Amount] > 0");
+
+                            t.HasCheckConstraint("CK_InspectionPayments_Reason", "[Reason] IN ('DecideLater','Rejected')");
+
+                            t.HasCheckConstraint("CK_InspectionPayments_Status", "[Status] IN ('Due','AwaitingConfirmation','Paid')");
+                        });
+                });
+
             modelBuilder.Entity("ServiceHub.Domain.Quotations.Quotation", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<decimal?>("AgreedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DecidedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
@@ -374,6 +450,10 @@ namespace ServiceHub.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<decimal?>("InspectionCreditAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal?>("InspectionFeeSnapshot")
                         .HasPrecision(18, 2)
@@ -411,6 +491,8 @@ namespace ServiceHub.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DecidedByUserId");
+
                     b.HasIndex("ServiceRequestId");
 
                     b.HasIndex("ProfessionalProfileId", "ServiceRequestId")
@@ -418,13 +500,17 @@ namespace ServiceHub.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Status", "ExpiresAt");
 
+                    b.HasIndex(new[] { "ServiceRequestId" }, "UX_Quotations_AcceptedPerRequest")
+                        .IsUnique()
+                        .HasFilter("[Status] = 'Accepted'");
+
                     b.ToTable("Quotations", null, t =>
                         {
                             t.HasCheckConstraint("CK_Quotations_InspectionFee", "([InspectionIsPaid] IS NULL AND [InspectionFeeSnapshot] IS NULL) OR ([InspectionIsPaid] IS NOT NULL AND [InspectionFeeSnapshot] IS NOT NULL AND (([InspectionIsPaid] = 0 AND [InspectionFeeSnapshot] = 0) OR ([InspectionIsPaid] = 1 AND [InspectionFeeSnapshot] >= 0)))");
 
                             t.HasCheckConstraint("CK_Quotations_OriginalAmount", "[OriginalAmount] > 0");
 
-                            t.HasCheckConstraint("CK_Quotations_Status", "[Status] IN ('Submitted','Expired','Cancelled','Rejected')");
+                            t.HasCheckConstraint("CK_Quotations_Status", "[Status] IN ('Submitted','Accepted','Expired','Cancelled','Rejected')");
                         });
                 });
 
@@ -775,8 +861,32 @@ namespace ServiceHub.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ServiceHub.Domain.Quotations.InspectionPayment", b =>
+                {
+                    b.HasOne("ServiceHub.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ConfirmedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ServiceHub.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ServiceHub.Domain.Quotations.Quotation", null)
+                        .WithOne("InspectionPayment")
+                        .HasForeignKey("ServiceHub.Domain.Quotations.InspectionPayment", "QuotationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ServiceHub.Domain.Quotations.Quotation", b =>
                 {
+                    b.HasOne("ServiceHub.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DecidedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ServiceHub.Domain.Profiles.ProfessionalProfile", "ProfessionalProfile")
                         .WithMany()
                         .HasForeignKey("ProfessionalProfileId")
@@ -847,6 +957,11 @@ namespace ServiceHub.Infrastructure.Persistence.Migrations
                     b.Navigation("CustomerProfile");
 
                     b.Navigation("Service");
+                });
+
+            modelBuilder.Entity("ServiceHub.Domain.Quotations.Quotation", b =>
+                {
+                    b.Navigation("InspectionPayment");
                 });
 
             modelBuilder.Entity("ServiceHub.Domain.ServiceRequests.InspectionAssignment", b =>

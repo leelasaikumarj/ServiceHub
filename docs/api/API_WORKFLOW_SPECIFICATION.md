@@ -1164,6 +1164,15 @@ The following must be coordinated:
 
 Use database constraints and appropriate concurrency handling to prevent multiple active booking connections.
 
+**Current implementation boundary:** the implemented customer acceptance operation records the
+accepted quotation, agreed original amount, decision timestamp and eligible inspection credit. It
+does not create a BookingConnection; booking creation remains a later workflow. SQL Server locking
+and a filtered unique index ensure at most one accepted quotation per request. Inspection fees are
+paid directly to the professional: customer acknowledgement records `AwaitingConfirmation`, and
+only the quotation-owning professional can confirm receipt as `Paid`. A confirmed fee receives a
+50% credit only when acceptance occurs within seven days of confirmation and before quotation
+expiry. The application does not collect or transfer this payment.
+
 ## 25.2 Commission Settlement
 
 The following must be coordinated:

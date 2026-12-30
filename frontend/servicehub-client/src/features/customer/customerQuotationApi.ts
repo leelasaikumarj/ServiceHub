@@ -1,5 +1,17 @@
 import { apiClient } from '../../services/api';
 import type { Page } from '../catalogue/catalogueApi';
+import type { QuotationSettlementInfo } from '../../components/QuotationDisplay';
+
+export interface CustomerQuotationActions {
+  canAccept: boolean;
+  canReject: boolean;
+  canDecideLater: boolean;
+  canMarkInspectionPaid: boolean;
+  acceptBlockedReason: string | null;
+  creditIfAcceptedNow: number;
+}
+
+export type CustomerQuotationAction = 'accept' | 'reject' | 'decide-later' | 'inspection-payment/mark-paid';
 
 export interface CustomerQuotation {
   id: string;
@@ -17,6 +29,13 @@ export interface CustomerQuotation {
   expiresAt: string;
   inspectionIsPaid: boolean | null;
   inspectionFeeSnapshot: number | null;
+  settlement: QuotationSettlementInfo;
+  actions: CustomerQuotationActions;
+}
+
+export async function changeQuotation(id: string, action: CustomerQuotationAction): Promise<CustomerQuotation> {
+  const { data } = await apiClient.post<CustomerQuotation>(`/api/v1/customer/quotations/${id}/${action}`);
+  return data;
 }
 
 export interface CustomerDashboard {

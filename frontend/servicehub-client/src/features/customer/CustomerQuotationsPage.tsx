@@ -6,6 +6,7 @@ import { apiError } from '../auth/authUtils';
 import { InspectionTerms, PartyIdentity, QuotationAmount, QuotationStatusChip } from '../../components/QuotationDisplay';
 import { getReceivedQuotation, listReceivedQuotations } from './customerQuotationApi';
 import type { CustomerQuotation } from './customerQuotationApi';
+import { CustomerQuotationDecisions } from './CustomerQuotationDecisions';
 
 const formatDate = (value: string) => new Date(value).toLocaleString();
 
@@ -51,6 +52,11 @@ export function CustomerQuotationsPage() {
         <Typography variant="body2" color="text.secondary">
           Submitted: {formatDate(quotation.submittedAt)} · Quotation expires: {formatDate(quotation.expiresAt)}
         </Typography>
+        <CustomerQuotationDecisions quotation={quotation} onChanged={updated => setData(current =>
+          current ? {
+            ...current,
+            items: current.items.map(item => item.id === updated.id ? updated : item),
+          } : current)} />
         <Button component={Link} to={`/customer/quotations/${quotation.id}`} sx={{ alignSelf: 'flex-start' }}>View quotation details</Button>
       </Stack></CardContent></Card>)}
     </Stack></CardContent></Card>)}
@@ -89,6 +95,7 @@ export function CustomerQuotationDetailsPage() {
       <Typography>Description: {quotation.description || 'No quotation description provided.'}</Typography>
       <Typography>Submitted: {formatDate(quotation.submittedAt)}</Typography>
       <Typography>Quotation expires: {formatDate(quotation.expiresAt)}</Typography>
+      <CustomerQuotationDecisions quotation={quotation} onChanged={setQuotation} />
       <Button component={Link} to="/customer/quotations" sx={{ alignSelf: 'flex-start' }}>Back to received quotations</Button>
     </Stack></CardContent></Card>}
   </Stack>;

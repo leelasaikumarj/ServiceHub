@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-  Alert, Button, Card, CardContent, CircularProgress, MenuItem, Pagination,
+  Alert, Button, Card, CardContent, CircularProgress, Dialog, DialogActions, DialogContent,
+  DialogContentText, DialogTitle, MenuItem, Pagination,
   Stack, TextField, Typography,
 } from '@mui/material';
 import type { FormEvent } from 'react';
@@ -16,10 +17,13 @@ import {
   listMyQuotations,
   getMyQuotation,
   locationLabel,
+  confirmInspectionPayment,
 } from './professionalQuotationApi';
 import type { ProfessionalRequestInfo, QuotationInfo } from './professionalQuotationApi';
 import { ProfessionalLocation } from './ProfessionalLocation';
-import { InspectionTerms, PartyIdentity, QuotationAmount, QuotationStatusChip } from '../../components/QuotationDisplay';
+import {
+  InspectionTerms, PartyIdentity, QuotationAmount, QuotationStatusChip, SettlementSummary,
+} from '../../components/QuotationDisplay';
 
 function formatDate(value: string) {
   return new Date(value).toLocaleString();
@@ -246,6 +250,12 @@ export function ProfessionalQuotationsPage() {
           <Typography variant="body2" color="text.secondary">
             Submitted: {formatDate(quotation.submittedAt)} · Quotation expires: {formatDate(quotation.expiresAt)}
           </Typography>
+          <SettlementSummary settlement={quotation.settlement} />
+          <ProfessionalPaymentAcknowledgement quotation={quotation} onChanged={updated => setData(current =>
+            current ? {
+              ...current,
+              items: current.items.map(item => item.id === updated.id ? updated : item),
+            } : current)} />
           <Button component={Link} to={`/professional/quotations/${quotation.id}`} sx={{ alignSelf: 'flex-start' }}>
             View quotation
           </Button>
@@ -286,7 +296,57 @@ export function ProfessionalQuotationDetailsPage() {
       <Typography>Description: {quotation.description || 'No additional description provided.'}</Typography>
       <Typography>Submitted: {formatDate(quotation.submittedAt)}</Typography>
       <Typography>Quotation expires: {formatDate(quotation.expiresAt)}</Typography>
+      <SettlementSummary settlement={quotation.settlement} />
+      <ProfessionalPaymentAcknowledgement quotation={quotation} onChanged={setQuotation} />
       <Button component={Link} to="/professional/quotations" sx={{ alignSelf: 'flex-start' }}>Back to quotations</Button>
     </Stack></CardContent></Card>}
+  </Stack>;
+}
+
+function ProfessionalPaymentAcknowledgement({
+  quotation,
+  onChanged,
+}: {
+  quotation: QuotationInfo;
+  onChanged: (quotation: QuotationInfo) => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const payment = quotation.settlement.inspectionPayment;
+  if (!payment || payment.status !== 'AwaitingConfirmation') return null;
+
+  async function confirmReceipt() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      onChanged(await confirmInspectionPayment(quotation.id));
+      setConfirming(false);
+    } catch (reason) {
+      setError(apiError(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
+    {error && <Alert severity="error">{error}</Alert>}
+    <Button variant="contained" onClick={() => setConfirming(true)}>
+      Confirm payment received
+    </Button>
+    <Dialog open={confirming} onClose={busy ? undefined : () => setConfirming(false)}>
+      <DialogTitle>Confirm inspection fee receipt?</DialogTitle>
+      <DialogContent>
+        <DialogContentText>
+          Confirm that you received ₹{payment.amount.toFixed(2)} directly from the customer.
+          This records the manual acknowledgement; it does not collect or transfer payment.
+        </DialogContentText>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={() => setConfirming(false)} disabled={busy}>Cancel</Button>
+        <Button variant="contained" onClick={confirmReceipt} disabled={busy}>Confirm receipt</Button>
+      </DialogActions>
+    </Dialog>
   </Stack>;
 }

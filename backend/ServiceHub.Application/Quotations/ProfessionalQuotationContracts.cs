@@ -90,13 +90,15 @@ public sealed record QuotationInfo(
     Guid CustomerProfileId,
     string InspectionAssignmentStatus,
     string? AddressLine,
-    string? Landmark);
+    string? Landmark,
+    QuotationSettlementInfo Settlement);
 
 public sealed record ProfessionalQuotationSummary(
     int AvailableRequests,
     int QuotedRequests,
     int ActiveQuotations,
-    int ExpiredQuotations);
+    int ExpiredQuotations,
+    int PaymentsAwaitingConfirmation);
 
 public sealed class QuotationException(string message, int statusCode) : Exception(message)
 {
@@ -113,6 +115,7 @@ public interface IProfessionalQuotations
     Task<Page<QuotationInfo>> ListMyAsync(string userId, PageRequest page, CancellationToken ct);
     Task<QuotationInfo> GetMyAsync(string userId, Guid quotationId, CancellationToken ct);
     Task<ProfessionalQuotationSummary> GetSummaryAsync(string userId, CancellationToken ct);
+    Task<QuotationInfo> ConfirmInspectionPaymentAsync(string userId, Guid quotationId, CancellationToken ct);
 }
 
 public interface IQuotationExpiryProcessor

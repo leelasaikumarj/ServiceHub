@@ -25,6 +25,7 @@ public sealed class ServiceHubDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Quotation> Quotations => Set<Quotation>();
     public DbSet<InspectionAssignment> InspectionAssignments => Set<InspectionAssignment>();
     public DbSet<InspectionRecord> InspectionRecords => Set<InspectionRecord>();
+    public DbSet<InspectionPayment> InspectionPayments => Set<InspectionPayment>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -118,6 +119,15 @@ public sealed class ServiceHubDbContext : IdentityDbContext<ApplicationUser>
                 entity.HasIndex(quotation => new { quotation.ProfessionalProfileId, quotation.ServiceRequestId })
                     .IsUnique();
                 entity.HasIndex(quotation => new { quotation.Status, quotation.ExpiresAt });
+                entity.HasIndex(quotation => quotation.ServiceRequestId);
+                entity.HasIndex(quotation => quotation.ServiceRequestId, "UX_Quotations_AcceptedPerRequest")
+                    .IsUnique()
+                    .HasFilter("[Status] = 'Accepted'");
+                entity.Property(quotation => quotation.AgreedAmount).HasPrecision(18, 2);
+                entity.Property(quotation => quotation.InspectionCreditAmount).HasPrecision(18, 2);
+                entity.Property(quotation => quotation.DecidedByUserId).HasMaxLength(450);
+                entity.HasOne<ApplicationUser>().WithMany()
+                    .HasForeignKey(quotation => quotation.DecidedByUserId).OnDelete(DeleteBehavior.Restrict);
                 entity.HasOne(quotation => quotation.ServiceRequest).WithMany(request => request.Quotations)
                     .HasForeignKey(quotation => quotation.ServiceRequestId).OnDelete(DeleteBehavior.Restrict);
                 entity.HasOne(quotation => quotation.ProfessionalProfile).WithMany()
@@ -126,7 +136,7 @@ public sealed class ServiceHubDbContext : IdentityDbContext<ApplicationUser>
                 {
                     table.HasCheckConstraint("CK_Quotations_OriginalAmount", "[OriginalAmount] > 0");
                     table.HasCheckConstraint("CK_Quotations_Status",
-                        "[Status] IN ('Submitted','Expired','Cancelled','Rejected')");
+                        "[Status] IN ('Submitted','Accepted','Expired','Cancelled','Rejected')");
                     table.HasCheckConstraint("CK_Quotations_InspectionFee",
                         "([InspectionIsPaid] IS NULL AND [InspectionFeeSnapshot] IS NULL) OR " +
                         "([InspectionIsPaid] IS NOT NULL AND [InspectionFeeSnapshot] IS NOT NULL AND " +
@@ -148,6 +158,31 @@ public sealed class ServiceHubDbContext : IdentityDbContext<ApplicationUser>
                     .HasForeignKey(assignment => assignment.ProfessionalProfileId).OnDelete(DeleteBehavior.Restrict);
                 entity.ToTable(table => table.HasCheckConstraint(
                     "CK_InspectionAssignments_Status", "[Status] IN ('Assigned','Released')"));
+            });
+
+            builder.Entity<InspectionPayment>(entity =>
+            {
+                entity.Property(payment => payment.Amount).HasPrecision(18, 2);
+                entity.Property(payment => payment.Reason).HasConversion<string>().HasMaxLength(20).IsRequired();
+                entity.Property(payment => payment.Status).HasConversion<string>().HasMaxLength(30).IsRequired();
+                entity.Property(payment => payment.CustomerUserId).HasMaxLength(450);
+                entity.Property(payment => payment.ConfirmedByUserId).HasMaxLength(450);
+                entity.Property(payment => payment.RowVersion).IsRowVersion();
+                entity.HasIndex(payment => payment.QuotationId).IsUnique();
+                entity.HasOne<Quotation>().WithOne(quotation => quotation.InspectionPayment)
+                    .HasForeignKey<InspectionPayment>(payment => payment.QuotationId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne<ApplicationUser>().WithMany()
+                    .HasForeignKey(payment => payment.CustomerUserId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne<ApplicationUser>().WithMany()
+                    .HasForeignKey(payment => payment.ConfirmedByUserId).OnDelete(DeleteBehavior.Restrict);
+                entity.ToTable("InspectionPayments", table =>
+                {
+                    table.HasCheckConstraint("CK_InspectionPayments_Amount", "[Amount] > 0");
+                    table.HasCheckConstraint("CK_InspectionPayments_Reason", "[Reason] IN ('DecideLater','Rejected')");
+                    table.HasCheckConstraint("CK_InspectionPayments_Status",
+                        "[Status] IN ('Due','AwaitingConfirmation','Paid')");
+                });
             });
 
             builder.Entity<InspectionRecord>(entity =>

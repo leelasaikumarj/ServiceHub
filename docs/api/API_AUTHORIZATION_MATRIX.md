@@ -268,11 +268,19 @@ Rules:
 | `/api/v1/customer/quotations` | GET | Customer | Only quotations against requests owned by the authenticated customer |
 | `/api/v1/customer/quotations/{id}` | GET | Customer | Only when the associated request belongs to the authenticated customer; otherwise 404 |
 | `/api/v1/customer/quotations/summary` | GET | Customer | Counts only for requests owned by the authenticated customer |
+| `/api/v1/customer/quotations/{id}/accept` | POST | Customer | Owner only; request open, quotation submitted and unexpired; one accepted quotation per request |
+| `/api/v1/customer/quotations/{id}/reject` | POST | Customer | Owner only; request open, quotation submitted and unexpired |
+| `/api/v1/customer/quotations/{id}/decide-later` | POST | Customer | Owner only; completed inspection and positive fee required |
+| `/api/v1/customer/quotations/{id}/inspection-payment/mark-paid` | POST | Customer | Owner only; records a customer's report, does not mark the fee Paid |
+| `/api/v1/professional/quotations/{id}/inspection-payment/confirm` | POST | Professional | Professional who owns the quotation; only an AwaitingConfirmation fee |
 
-Professional request and quotation views omit address line, landmark and contact details. They may
-show the customer-entered general locality, city, state, PIN and precise coordinates. Coordinates
-can identify a precise address; free-text descriptions and locality must not include private details.
-Customers can view their own complete location. Customer quotation routes are read-only.
+Professional request and quotation views omit address line, landmark and contact details except for
+the professional currently assigned to the inspection. They may show the customer-entered general
+locality, city, state, PIN and precise coordinates. Coordinates can identify a precise address;
+free-text descriptions and locality must not include private details. Customers can view their own
+complete location. Customer quotation reads are owner-scoped. Decision and inspection-payment writes
+derive ownership from the authenticated user; the API does not accept a customer profile ID.
+Inspection payment confirmation is restricted to the professional who owns the quotation.
 11. Admin can inspect quotation records but must not silently modify their original amounts.
 
 # 10. Inspection Authorization

@@ -1,5 +1,6 @@
 import { apiClient } from '../../services/api';
 import type { Page } from '../catalogue/catalogueApi';
+import type { QuotationSettlementInfo } from '../../components/QuotationDisplay';
 
 export interface ProfessionalRequestInfo {
   id: string;
@@ -22,7 +23,7 @@ export interface ProfessionalRequestInfo {
   hasSubmittedQuotation: boolean;
   submittedQuotation: {
     id: string;
-    status: 'Submitted' | 'Expired' | 'Cancelled' | 'Rejected';
+    status: 'Submitted' | 'Accepted' | 'Expired' | 'Cancelled' | 'Rejected';
     originalAmount: number;
     submittedAt: string;
     expiresAt: string;
@@ -53,7 +54,7 @@ export interface QuotationInfo {
   professionalProfileId: string;
   originalAmount: number;
   description: string | null;
-  status: 'Submitted' | 'Expired' | 'Cancelled' | 'Rejected';
+  status: 'Submitted' | 'Accepted' | 'Expired' | 'Cancelled' | 'Rejected';
   submittedAt: string;
   expiresAt: string;
   createdAt: string;
@@ -66,6 +67,7 @@ export interface QuotationInfo {
   inspectionAssignmentStatus: 'Assigned' | 'Completed' | 'Released' | 'NotApplicable';
   addressLine: string | null;
   landmark: string | null;
+  settlement: QuotationSettlementInfo;
 }
 
 export interface ProfessionalQuotationSummary {
@@ -73,6 +75,7 @@ export interface ProfessionalQuotationSummary {
   quotedRequests: number;
   activeQuotations: number;
   expiredQuotations: number;
+  paymentsAwaitingConfirmation: number;
 }
 
 export function locationLabel(location: Pick<ProfessionalRequestInfo, 'locality' | 'city' | 'state' | 'postalCode'>) {
@@ -140,5 +143,11 @@ export async function listMyQuotations(
 export async function getMyQuotation(id: string): Promise<QuotationInfo> {
   const { data } = await apiClient.get<QuotationInfo>(
     `/api/v1/professional/quotations/${id}`);
+  return data;
+}
+
+export async function confirmInspectionPayment(id: string): Promise<QuotationInfo> {
+  const { data } = await apiClient.post<QuotationInfo>(
+    `/api/v1/professional/quotations/${id}/inspection-payment/confirm`);
   return data;
 }

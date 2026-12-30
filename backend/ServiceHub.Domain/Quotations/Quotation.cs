@@ -23,6 +23,30 @@ public sealed class Quotation
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
     public byte[] RowVersion { get; private set; } = [];
+    public DateTimeOffset? DecidedAt { get; private set; }
+    public string? DecidedByUserId { get; private set; }
+    public decimal? AgreedAmount { get; private set; }
+    public decimal? InspectionCreditAmount { get; private set; }
+    public InspectionPayment? InspectionPayment { get; private set; }
+
+    public void Accept(string userId, decimal inspectionCredit, DateTimeOffset now)
+    {
+        Decide(QuotationStatus.Accepted, userId, now);
+        AgreedAmount = OriginalAmount;
+        InspectionCreditAmount = inspectionCredit;
+    }
+
+    public void Reject(string userId, DateTimeOffset now) => Decide(QuotationStatus.Rejected, userId, now);
+
+    private void Decide(QuotationStatus status, string userId, DateTimeOffset now)
+    {
+        if (Status != QuotationStatus.Submitted || ExpiresAt <= now)
+            throw new InvalidOperationException("Only a submitted, unexpired quotation can be decided.");
+        Status = status;
+        DecidedByUserId = userId;
+        DecidedAt = now;
+        UpdatedAt = now;
+    }
 
     public static Quotation Create(
         Guid id,
